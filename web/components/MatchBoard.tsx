@@ -1,0 +1,348 @@
+'use client'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
+import type { Card, Group, League, Tip } from '@/lib/types'
+import { covers, isLive, tipLabel, tipShort } from '@/lib/tips'
+import { Chevron, Down, Sort, Up } from './Icons'
+import { timeText, useVisitorTz } from './KickTime'
+
+export type MarketKey = '1x2' | 'gg' | 'ou' | 'dc' | 'cs'
+type Tab = 'all' | 'live' | 'up' | 'ft'
+
+const MARKETS: [MarketKey, string][] = [['1x2', '1X2'], ['gg', 'Both teams to score'], ['ou', 'Over/Under 2.5'], ['dc', 'Double chance'], ['cs', 'Correct score']]
+const MK_LABEL: Record<MarketKey, string> = { '1x2': '1X2', gg: 'Both teams to score', ou: 'Over/Under 2.5', dc: 'Double chance', cs: 'Correct score' }
+
+export interface Section { title?: string; count?: string; groups: Group[] }
+
+interface View {
+  heads: string[]
+  boxes: { text: string; on: boolean }[]
+  odds: (number | undefined)[]
+  tip: Tip | null
+  tipText: string
+  tipName: string
+}
+
+function pctOf(o?: number) { return o ? `${Math.round(100 / o)}%` : '–' }
+
+/** What the chance boxes, tip and odds show for one market (design: marketView). */
+function view(c: Card, mk: MarketKey, featured: boolean): View {
+  const o = c.odds
+  if (mk === 'gg' || mk === 'ou') {
+    const book = mk === 'gg' ? o.BTTS : o.OU25
+    const keys = mk === 'gg' ? ['GG', 'NG'] : ['O', 'U']
+    const tip = (mk === 'gg' ? c.tips.BTTS : c.tips.OU25) ?? null
+    return {
+      heads: mk === 'gg' ? ['Yes', 'No'] : ['Over', 'Under'],
+      boxes: keys.map((k) => ({ text: pctOf(book?.[k]), on: tip?.selection === k })),
+      odds: keys.map((k) => book?.[k]), tip,
+      tipText: tip ? (mk === 'ou' ? tip.selection : tip.selection) : '–',
+      tipName: tip ? tipLabel(c, tip) : 'no tip',
+    }
+  }
+  if (mk === 'dc') {
+    const keys = ['1X', '12', 'X2']
+    const tip = c.tips.DC ?? null
+    return {
+      heads: keys, boxes: keys.map((k) => ({ text: pctOf(o.DC?.[k]), on: tip?.selection === k })),
+      odds: keys.map((k) => o.DC?.[k]), tip, tipText: tip?.selection ?? '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
+    }
+  }
+  if (mk === 'cs') {
+    const tip = c.tips.CS ?? null
+    return {
+      heads: ['Score', 'Chance'],
+      boxes: [{ text: c.predicted_score ?? '–', on: !!tip }, { text: tip?.chance ? `${tip.chance}%` : '–', on: false }],
+      odds: [tip?.odds ?? undefined], tip, tipText: tip?.selection ?? '–', tipName: tip ? `correct score ${tip.selection}` : 'no tip',
+    }
+  }
+  const keys = ['1', 'X', '2']
+  const tip = (featured ? c.pick : c.tips.MAIN) ?? null
+  const on = tip ? covers(tip.selection) : []
+  return {
+    heads: keys, boxes: keys.map((k, i) => ({ text: pctOf(o['1X2']?.[k]), on: on.includes(i) })),
+    odds: keys.map((k) => o['1X2']?.[k]), tip, tipText: tip?.selection ?? '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
+  }
+}
+
+function stateText(c: Card, tz: string | undefined): string {
+  if (c.state === 'up') return timeText(c.kickoff, tz)
+  if (c.state === 'ft') return 'FT'
+  if (c.state === 'pst') return c.minute ?? 'PST'
+  if (c.state === 'ht') return 'HT'
+  return c.minute ?? 'Live'
+}
+
+function dotClass(tip: Tip | null, text: string): string {
+  const len = text.length > 2 ? ' l3' : text.length > 1 ? ' l2' : ''
+  return 'tipdot' + len + (tip?.result ? ' ' + tip.result : '')
+}
+
+function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: boolean; tz: string | undefined; mob: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [pop, setPop] = useState(false)
+  const v = view(c, mk, featured)
+  const live = isLive(c)
+  const onIdx = v.boxes.findIndex((b) => b.on)
+  const tipOdds = v.tip?.odds
+  const opening = mk === '1x2' && v.tip && v.tip.selection.length === 1 ? c.opening['1X2']?.[v.tip.selection] : undefined
+  const move = opening && tipOdds && opening !== tipOdds && c.state === 'up' ? (tipOdds > opening ? 'up' : 'down') : null
+  const st = stateText(c, tz)
+  const scoreTip = c.predicted_score ? c.predicted_score.replace('-', ' - ') : ''
+  const aria = `${c.home.name} v ${c.away.name}, ${c.state === 'up' ? 'kick-off ' + st : (live ? 'live ' : 'full time ') + (c.score ? `${c.score.home}-${c.score.away}` : '')}`
+
+  return (
+    <div className="mrow">
+      <div className="mrow-in">
+        <Link href={c.path} className="mrow-link" aria-label={aria}>
+          <span className={'mtime' + (live ? ' live' : c.state === 'ft' || c.state === 'pst' ? ' ft' : '')}>{st}</span>
+          <span className="teams"><span>{c.home.name}</span><span>{c.away.name}</span></span>
+        </Link>
+        <div className="mrow-right">
+          <span className="boxes">
+            {v.boxes.map((b, i) => <span key={i} className={'cbox' + (b.on && c.state !== 'ft' ? ' on' : '') + (mk === 'cs' ? ' wide' : '')}>{b.text}</span>)}
+          </span>
+          <button type="button" className="tipbtn" aria-expanded={open} onClick={() => setOpen(!open)}
+            aria-label={`Tip ${v.tipName}${tipOdds ? ` at odds ${tipOdds.toFixed(2)}` : ''}${v.tip?.result ? ', ' + v.tip.result : ''}${mk !== 'cs' && c.predicted_score ? ', score tip ' + c.predicted_score : ''}. ${open ? 'Hide' : 'Show'} odds`}>
+            <span className={dotClass(v.tip, v.tipText)}>{v.tipText}</span>
+            {mob && mk !== 'cs' && scoreTip && <span className="pl">{scoreTip}</span>}
+          </button>
+          {!mob && <span className="cscol">{mk !== 'cs' ? scoreTip : ''}</span>}
+          {!mob && (
+            <span className="oddswrap">
+              <button type="button" className={'oddsbtn' + (c.state === 'ft' ? ' done' : '')} aria-expanded={pop}
+                onMouseEnter={() => setPop(true)} onMouseLeave={() => setPop(false)} onFocus={() => setPop(true)} onBlur={() => setPop(false)} onClick={() => setPop(!pop)}
+                aria-label={`Odds ${tipOdds?.toFixed(2) ?? 'not available'} for tip ${v.tipName}. ${MK_LABEL[mk]} odds: ${v.heads.map((h, i) => `${h} ${v.odds[i]?.toFixed(2) ?? '–'}`).join(', ')}`}>
+                {tipOdds ? tipOdds.toFixed(2) : '–'}
+              </button>
+              {pop && (
+                <span role="tooltip" className="oddspop">
+                  <span className="ttl">{MK_LABEL[mk]} odds</span>
+                  <span className="cells">
+                    {(mk === 'cs' ? ['Score'] : v.heads).map((h, i) => (
+                      <span key={h} className={'cell' + (i === onIdx ? ' on' : '')}>
+                        <span>{mk === 'cs' ? c.predicted_score : h}</span><b>{v.odds[i]?.toFixed(2) ?? '–'}</b>
+                      </span>
+                    ))}
+                  </span>
+                  {move && <span className="move">{move === 'up' ? 'Odds up since opening' : 'Odds down since opening'} <span className={move === 'up' ? 'up-c' : 'down-c'}>{move === 'up' ? <Up /> : <Down />}</span></span>}
+                </span>
+              )}
+            </span>
+          )}
+          <span className="scorecol">
+            <span aria-hidden className={'scorebox' + (c.state === 'up' || c.state === 'pst' ? ' up' : live ? ' live' : '')}>
+              {c.score ? <><span>{c.score.home}</span><span>{c.score.away}</span></> : <span>-</span>}
+            </span>
+          </span>
+        </div>
+      </div>
+      {open && (
+        <div className="mrow-more">
+          <span className="lbl">{v.tip ? tipLabel(c, v.tip) : 'No tip for this market'}</span>
+          {v.tip?.chance ? <span>· {v.tip.chance}% chance</span> : null}
+          <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }} className="tnum">
+            {MK_LABEL[mk]} odds {v.heads.map((h, i) => <span key={h}>{mk === 'cs' ? '' : h + ' '}<span className="tn">{v.odds[i]?.toFixed(2) ?? '–'}</span></span>)}
+            {move && <span className={move === 'up' ? 'up-c' : 'down-c'} aria-label={`Odds ${move} from ${opening?.toFixed(2)}`}>{move === 'up' ? <Up size={12} /> : <Down size={12} />}</span>}
+          </span>
+          <Link href={c.path} style={{ fontWeight: 700 }}>Match page →</Link>
+        </div>
+      )}
+      {open && v.tip?.note && <span className="note"><i>AN</i><span>{v.tip.note}</span></span>}
+    </div>
+  )
+}
+
+function useIsPhone() {
+  const [mob, setMob] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 759px)')
+    const set = () => setMob(mq.matches)
+    set()
+    mq.addEventListener('change', set)
+    return () => mq.removeEventListener('change', set)
+  }, [])
+  return mob
+}
+
+export default function MatchBoard(props: {
+  sections: Section[]
+  leagues?: League[]
+  featured?: boolean
+  markets?: boolean
+  statusTabs?: boolean
+  tabsNote?: string
+  sort?: boolean
+  initialTab?: Tab
+  emptyText?: string
+  top?: React.ReactNode
+  heading?: React.ReactNode
+  after?: React.ReactNode
+  right?: React.ReactNode
+  autoRefresh?: boolean
+}) {
+  const { sections, leagues = [], featured = false } = props
+  const [mk, setMk] = useState<MarketKey>('1x2')
+  const [tab, setTab] = useState<Tab>(props.initialTab ?? 'all')
+  const [league, setLeague] = useState('all')
+  const [sort, setSort] = useState<'time' | 'pct' | 'odds'>('time')
+  const [closed, setClosed] = useState<Record<string, boolean>>({})
+  const tz = useVisitorTz()
+  const mob = useIsPhone()
+  const router = useRouter()
+
+  const all = useMemo(() => sections.flatMap((s) => s.groups.flatMap((g) => g.matches)), [sections])
+  const anyLive = all.some(isLive)
+  useEffect(() => {
+    if (!props.autoRefresh || !anyLive) return
+    const t = setInterval(() => router.refresh(), 60000)
+    return () => clearInterval(t)
+  }, [props.autoRefresh, anyLive, router])
+
+  const counts = { all: all.length, live: all.filter(isLive).length, up: all.filter((c) => c.state === 'up').length, ft: all.filter((c) => c.state === 'ft').length }
+  const inTab = (c: Card) => tab === 'all' || (tab === 'live' ? isLive(c) : c.state === tab)
+  const leagueCounts: Record<string, number> = {}
+  for (const c of all) leagueCounts[c.league.code] = (leagueCounts[c.league.code] ?? 0) + 1
+  const navLeagues = leagues.length ? leagues : Array.from(new Map(sections.flatMap((s) => s.groups.map((g) => [g.league.code, g.league] as const))).values())
+
+  const sortRows = (rows: Card[]) => {
+    const key = (c: Card) => {
+      const v = view(c, mk, featured)
+      return { pct: v.tip?.chance ?? 0, odds: v.tip?.odds ?? 99, time: c.kickoff }
+    }
+    const r = [...rows]
+    if (sort === 'pct') r.sort((a, b) => key(b).pct - key(a).pct)
+    else if (sort === 'odds') r.sort((a, b) => key(a).odds - key(b).odds)
+    else r.sort((a, b) => a.kickoff.localeCompare(b.kickoff))
+    return r
+  }
+
+  const shown = sections.map((s, si) => ({
+    ...s,
+    groups: s.groups
+      .filter((g) => league === 'all' || g.league.code === league)
+      .map((g) => ({ ...g, key: `${si}-${g.league.code}`, rows: sortRows(g.matches.filter(inTab)) }))
+      .filter((g) => g.rows.length > 0),
+  }))
+  const nothing = shown.every((s) => s.groups.length === 0)
+
+  const leagueList = (
+    <>
+      {navLeagues.map((l) => {
+        const on = league === l.code
+        const n = props.featured ? leagueCounts[l.code] ?? 0 : l.count ?? leagueCounts[l.code] ?? 0
+        return (
+          <button key={l.code} type="button" className="lrow" aria-pressed={on} onClick={() => setLeague(on ? 'all' : l.code)}>
+            <span className="code-badge" aria-hidden>{l.code}</span><span className="nm">{l.name}</span><span className="ct">{n}</span>
+          </button>
+        )
+      })}
+    </>
+  )
+
+  return (
+    <>
+      {(props.top || props.markets || props.statusTabs || props.sort || navLeagues.length > 0) && (
+        <div className="filters">
+          {props.top}
+          {props.markets && (
+            <div className="chips" role="group" aria-label="Market">
+              {MARKETS.map(([k, label]) => (
+                <button key={k} type="button" className="mchip" aria-pressed={mk === k} onClick={() => setMk(k)}>{label}</button>
+              ))}
+            </div>
+          )}
+          {(props.statusTabs || props.sort || props.tabsNote) && (
+            <div className="filter-row">
+              {props.tabsNote && <p style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--s14)', fontWeight: 600, color: 'var(--body)' }}>{props.tabsNote}</p>}
+              {props.statusTabs && (
+                <div className="chips" role="group" aria-label="Match status">
+                  {([['all', 'All'], ['live', 'Live'], ['up', 'Upcoming'], ['ft', 'Finished']] as [Tab, string][]).map(([k, label]) => (
+                    <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                      {k === 'live' && <span className="livedot" aria-hidden />}{label}<span className="n">{counts[k]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {props.sort && (
+                <label className="sortbox">
+                  <Sort />
+                  <span className="desk-only">Sort by</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort matches by">
+                    <option value="time">Time</option>
+                    <option value="pct">Percentage</option>
+                    <option value="odds">Odds</option>
+                  </select>
+                  <Chevron size={14} className="chev" />
+                </label>
+              )}
+            </div>
+          )}
+          {navLeagues.length > 1 && (
+            <div className="chips lchips" role="group" aria-label="League">
+              {navLeagues.map((l) => (
+                <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
+                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{props.featured ? leagueCounts[l.code] ?? 0 : l.count ?? leagueCounts[l.code] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="cols">
+        {navLeagues.length > 1 && (
+          <aside className="col-left leagues-aside" aria-label="Leagues">
+            <div className="kicker">Top Leagues</div>
+            {leagueList}
+            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
+          </aside>
+        )}
+        <div className="col-main">
+          {props.heading}
+          {shown.map((s, si) => (
+            <div key={si} style={{ display: 'contents' }}>
+              {s.title && s.groups.length > 0 && <h2 className="dayhead">{s.title}<span>{s.count}</span></h2>}
+              {s.groups.map((g) => {
+                const open = !closed[g.key]
+                return (
+                  <section key={g.key} className="lg">
+                    <h2>
+                      <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
+                        <span className="code-badge" aria-hidden>{g.league.code}</span>
+                        <span className="t">{g.league.country} - {g.league.name}</span>
+                        <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
+                        <Chevron />
+                      </button>
+                    </h2>
+                    {open && (
+                      <>
+                        <div className="cols-head" aria-hidden>
+                          <span className="c-time" /><span className="c-match">Match</span>
+                          <span className="boxes">{view(g.rows[0], mk, featured).heads.map((h) => <span key={h}>{h}</span>)}</span>
+                          <span className="c-tip">Tip</span>
+                          {!mob && <span className="c-cs">{mk === 'cs' ? '' : 'Score tip'}</span>}
+                          {!mob && <span className="c-odds">Odds</span>}
+                          <span className="c-score">{mob ? '' : 'Score'}</span>
+                        </div>
+                        {g.rows.map((c) => <Row key={c.id} c={c} mk={mk} featured={featured} tz={tz} mob={mob} />)}
+                      </>
+                    )}
+                  </section>
+                )
+              })}
+            </div>
+          ))}
+          {nothing && (
+            <div className="empty">
+              <b>No matches here for this day</b>
+              <p>{league === 'all' ? props.emptyText ?? 'Pick another day or open All Competitions.' : 'Tap the league again to see every league, or pick another one.'}</p>
+            </div>
+          )}
+          {props.after}
+        </div>
+        {props.right && <aside className="col-right">{props.right}</aside>}
+      </div>
+    </>
+  )
+}

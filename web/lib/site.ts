@@ -1,0 +1,50 @@
+// Navigation. Pages from the canvas that are not built yet (blog, match
+// previews, convert code, sign in) stay out of the menus until they go live.
+
+export const TIP_NAV: [string, string][] = [
+  ["Today's Tip", '/today-predictions'],
+  ['Tomorrow', '/tomorrow-predictions'],
+  ['Weekend', '/weekend-predictions'],
+  ['Sure Wins', '/sure-win-predictions-today'],
+  ['Odds Betslip', '/sure-2-odds'],
+  ['Correct Score', '/correct-score-predictions'],
+  ['Booking Codes', '/booking-codes-today'],
+]
+
+export const SITE_NAV: [string, string][] = [
+  ['Predictions', '/today-predictions'],
+  ['Statistics', '/statistics'],
+  ['Trends', '/trends'],
+  ['Results', '/results'],
+]
+
+/** Every tip page, for the phone "More" menu and the footer. */
+export const ALL_PAGES: [string, string][] = [
+  ['Today predictions', '/today-predictions'],
+  ['Tomorrow predictions', '/tomorrow-predictions'],
+  ['Weekend predictions', '/weekend-predictions'],
+  ['Live predictions', '/live-predictions'],
+  ['Sure win predictions', '/sure-win-predictions-today'],
+  ['Six straight win', '/sure-six-straight-win-today'],
+  ['100 sure predictions', '/100-sure-predictions'],
+  ['Two sure correct score', '/two-sure-correct-score'],
+  ['Correct score', '/correct-score-predictions'],
+  ['Draw predictions', '/draw-predictions'],
+  ['Home win predictions', '/home-win-predictions'],
+  ['Over 2.5 predictions', '/over-2-5-predictions'],
+  ['GG predictions', '/both-teams-to-score-predictions'],
+  ['Sure 2 odds', '/sure-2-odds'],
+  ['4 sure odds', '/4-sure-odds'],
+  ['5 sure odds', '/5-sure-odds'],
+  ['10 sure odds', '/10-sure-odds'],
+  ['Big odds', '/big-odds'],
+  ['Accumulator tips', '/accumulator-tips'],
+  ['Banker of the day', '/banker-of-the-day'],
+  ['Booking codes', '/booking-codes-today'],
+  ['NPFL predictions', '/npfl-predictions'],
+  ['Statistics', '/statistics'],
+  ['Trends', '/trends'],
+  ['Results', '/results'],
+  ['How we predict', '/how-we-predict'],
+  ['Responsible gambling', '/responsible-gambling'],
+]

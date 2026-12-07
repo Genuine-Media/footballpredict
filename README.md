@@ -1,3 +1,114 @@
 # footballpredict.com
 
-Football predictions, tips, statistics and odds. Next.js site and admin.
+Football predictions, tips, statistics and odds. Two apps in one repo:
+
+| Folder | What it is | Runs as |
+|---|---|---|
+| `api/` | Laravel 13 API: FootyStats import, the BetGenuine engine (BG-PPG-SCIENTIFIC-V1), page rules, slips, results and hit rates, statistics, in-play scores | PHP site at `api.footballpredict.com` + one cron line |
+| `web/` | Next.js 16 public site, built from the design canvas (Version 2 · one design for desktop and phone) | Node.js app at `footballpredict.com` |
+
+The member accounts, blog, automatic match previews, convert-code page and the admin site at `admin.footballpredict.com` are the next phase; their links stay out of the menus until they are built.
+
+## How it fits together
+
+```
+FootyStats ──(every 2 h)──▶ fp:import ─▶ fixtures, odds ─▶ fp:predict (engine) ─▶ predictions
+                                                                      │
+07:00 fp:build-slips ◀────────────────────────────────────────────────┤
+every 5 min fp:freeze  (locks tips 1 h before kick-off, records page picks)
+every 15 min fp:settle (FootyStats full-time → won/lost/void → slips → hit rates)
+every min fp:live      (API-Football in-play score, display only)
+04:00 fp:stats         (league and team statistics)
+                                                                      ▼
+                         Next.js site ◀── /api/v1/* JSON ◀── Laravel API
+```
+
+* **Data:** FootyStats for fixtures, odds, full-time scores and grading; API-Football for in-play scores only (never used for grading), as on BetGenuine.
+* **Engine:** `api/app/Engine/BetGenuinePpgModel.php` — last six matches in the same competition and season, PPG, gap → tip, predicted score, double chance, Over/Under 2.5 and GG/NG with ratings. Every stored prediction is labelled `BG-PPG-SCIENTIFIC-V1`. Ratings choose picks and are never sent to the site: every pick shows its odds and the chance they imply (100 ÷ odds).
+* **Homepage:** only the top 1X2 picks — the likeliest 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. `/today-predictions` lists every match.
+* **Times:** stored in UTC; site days follow Lagos time; kick-off times switch to the visitor's own time zone in the browser.
+* **Pages:** every tip page is a saved query over the day's predictions (`api/app/Services/PageRules.php`), with its own 7/30/90-day hit rate counted from what it showed at kick-off.
+
+## Local development
+
+```bash
+# API (PHP 8.3+, Composer)
+cd api
+composer install
+cp .env.example .env && php artisan key:generate
+# for a quick local database: DB_CONNECTION=sqlite in .env, then
+touch database/database.sqlite
+php artisan migrate
+php artisan db:seed --class=DemoSeeder   # made-up fixtures and odds, local only
+php artisan serve                        # http://127.0.0.1:8000
+vendor/bin/phpunit                       # engine, grading, slips, FootyStats pipeline
+
+# Site (Node 20.9+)
+cd ../web
+npm install
+echo "API_URL=http://127.0.0.1:8000/api/v1" > .env.local
+npm run dev                              # http://localhost:3000
+```
+
+With a real FootyStats key instead of demo data:
+
+```bash
+php artisan fp:sync-leagues              # finds our leagues in your FootyStats account and their season IDs
+php artisan fp:import --full --backfill=1  # whole current seasons + last season (head-to-head)
+php artisan fp:stats && php artisan fp:predict && php artisan fp:build-slips
+```
+
+If a league isn't found, set its season by hand: `php artisan fp:sync-leagues --set=NGA:12345` (the season ID is in FootyStats' league list).
+
+## Deploy on the cPanel account (shared with Meritpredict)
+
+Follow the build spec's hosting checklist first (back up, remove only the old BetGenuine data, check Meritpredict still runs).
+
+**1. Database.** In cPanel → MySQL Databases, create `footballpredict` and a user with all privileges on it.
+
+**2. API at `api.footballpredict.com`.**
+1. Create the subdomain with its document root at `footballpredict/api/public`.
+2. Upload or `git clone` this repo to `~/footballpredict`, then in the cPanel Terminal:
+   ```bash
+   cd ~/footballpredict/api
+   composer install --no-dev --optimize-autoloader
+   cp .env.example .env && php artisan key:generate
+   # edit .env: DB_*, FOOTYSTATS_KEY, API_FOOTBALL_KEY, WEB_REVALIDATE_SECRET
+   php artisan migrate --force
+   php artisan config:cache && php artisan route:cache
+   php artisan fp:sync-leagues && php artisan fp:import --full --backfill=1 && php artisan fp:stats && php artisan fp:predict
+   ```
+3. Cron Jobs → add one line (every minute):
+   `* * * * * cd ~/footballpredict/api && php artisan schedule:run >> /dev/null 2>&1`
+4. Check: `https://api.footballpredict.com/api/v1/home` returns JSON.
+
+**3. Site at `footballpredict.com`.**
+1. Build (in the Terminal, or locally and upload `web/.next/standalone`):
+   ```bash
+   cd ~/footballpredict/web
+   npm ci && npm run build      # also copies public/ and .next/static into .next/standalone
+   ```
+2. cPanel → Setup Node.js App → Create: Node 20+, application root `footballpredict/web/.next/standalone`, URL `footballpredict.com`, startup file `server.js`.
+3. Environment variables in that screen:
+   `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `NEXT_PUBLIC_GA_ID`.
+4. Restart the app. After a code update: `git pull`, rebuild, restart.
+
+**4. Launch checks** (from the build spec): SSL on; `www` and `http` 301 to `https://footballpredict.com`; `robots.txt` and `https://footballpredict.com/sitemap.xml` load; submit the sitemap in Search Console; GA4 on.
+
+## Day-to-day commands (until the admin site exists)
+
+| Task | Command |
+|---|---|
+| Add a booking code | `php artisan fp:code odds2 sportybet ABC123XY` (types: odds2, odds4, odds5, odds10, odds20, odds50, acca_safe, acca_medium, acca_bold, banker) |
+| Set a tip by hand (game weeks 1–2, corrections) | `php artisan fp:edit {fixture id} MAIN 1 --score=2-0 --by="Name"` — locks it and keeps the edit history |
+| Rebuild today's slips before their first kick-off | `php artisan fp:build-slips --rebuild` |
+| Change a page or slip rule | `php artisan fp:setting home_odds_max 1.6` · `php artisan fp:setting rated_min 3` |
+| Run the 2-hourly cycle now | `php artisan fp:cycle` |
+
+## Open items
+
+* Inspection bundle from BetGenuine (`inspect_betgenuine.sh`): confirm the in-play interval, grading rules and the double-chance rating (the written rules don't give one; this build rates it by the gap bands, "12" always Low).
+* FootyStats league names for NPFL, Kenya, Uganda, Ghana and Saudi Arabia: `fp:sync-leagues` reports any it can't find.
+* Correct-score odds: the list endpoint has no correct-score prices, so correct-score picks show "–" for odds until a source is added.
+* Which leagues to feature on the homepage (now: Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, NPFL, Kenya, Ghana) — `api/config/footballpredict.php`.
+* Who adds booking codes each day; VIP plans; ARGN helpline hours before the responsible gambling page goes live.
