@@ -82,6 +82,14 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
    `* * * * * cd ~/footballpredict/api && php artisan schedule:run >> /dev/null 2>&1`
 4. Check: `https://api.footballpredict.com/api/v1/home` returns JSON.
 
+**2b. Admin at `admin.footballpredict.com`.** Same Laravel app, its own subdomain.
+1. Create the subdomain `admin` with its document root also at `footballpredict/api/public`.
+2. In `api/.env`: `ADMIN_DOMAIN=admin.footballpredict.com`, `SESSION_SECURE_COOKIE=true` (already in `.env.example`), then `php artisan config:cache && php artisan route:cache`.
+3. Create the first super admin (prints a one-time password):
+   `php artisan fp:admin you@footballpredict.com "Your Name"`
+4. Sign in at `https://admin.footballpredict.com`, scan the QR code with Google Authenticator or 1Password, and keep the 10 backup codes somewhere safe. Invite the rest of the team from **Admin team** (work emails only; the invite link lasts 48 hours).
+5. Optional: Settings → Admin sign-in security → IP allowlist. Add your own IP first; the page shows it.
+
 **3. Site at `footballpredict.com`.**
 1. Build (in the Terminal, or locally and upload `web/.next/standalone`):
    ```bash
@@ -95,7 +103,22 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 
 **4. Launch checks** (from the build spec): SSL on; `www` and `http` 301 to `https://footballpredict.com`; `robots.txt` and `https://footballpredict.com/sitemap.xml` load; submit the sitemap in Search Console; GA4 on.
 
-## Day-to-day commands (until the admin site exists)
+## Day-to-day work
+
+Everything below is done in the admin now:
+
+| Task | Where in admin.footballpredict.com |
+|---|---|
+| Add SportyBet, Bet9ja and 1xBet codes to today's slips | Slips & codes → open a slip → Save codes (a bookmaker without a code is hidden on the site) |
+| Rebuild a slip from the latest tips (before its first kick-off) | Slips & codes → slip → Rebuild |
+| Set a tip by hand (game weeks 1–2, corrections), add an analyst note | Tips → Edit (locks the tip, keeps the edit history, shows "Checked by" on the match page) |
+| Decide a result when FootyStats and API-Football disagree, or a match is postponed | Grading → Needs a decision |
+| Lock time, refresh interval, homepage odds range, rated level | Settings → Prediction rules |
+| Turn leagues on or off, homepage and auto previews | Settings → Leagues we cover |
+| Check the data feeds | Settings → Data feeds → Check now |
+| Add or remove staff, change roles | Admin team |
+
+The artisan commands still work as a back-up from the cPanel Terminal:
 
 | Task | Command |
 |---|---|

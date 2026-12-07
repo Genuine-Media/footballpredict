@@ -52,21 +52,62 @@ class SlipService
         $pool = SlipBuilder::sortPool($rated->map(fn (Prediction $p) => self::poolRow($p))->all());
         $veryHigh = array_values(array_filter($pool, fn ($r) => $r['rating'] >= 4));
 
+        $only = $this->onlyType;
         foreach (config('footballpredict.defaults.slips') as $type => $default) {
+            if ($only && $only !== $type) {
+                continue;
+            }
             $spec = Setting::get('slips.'.$type, $default);
             $report[$type] = $this->save($type, $date, SlipBuilder::build($spec['pool'] === 'very_high' ? $veryHigh : $pool, $spec), $rebuild);
         }
 
         // Banker: the single rated pick with the largest gap and odds of 1.20 or more.
-        $bankerMin = (float) Setting::get('banker_min_odds', 1.20);
-        $banker = collect($pool)->filter(fn ($r) => $r['odds'] >= $bankerMin)->sortByDesc('gap')->first();
-        $report['banker'] = $this->save('banker', $date, $banker ? [$banker] : null, $rebuild);
+        if (! $only || $only === 'banker') {
+            $bankerMin = (float) Setting::get('banker_min_odds', 1.20);
+            $banker = collect($pool)->filter(fn ($r) => $r['odds'] >= $bankerMin)->sortByDesc('gap')->first();
+            $report['banker'] = $this->save('banker', $date, $banker ? [$banker] : null, $rebuild);
+        }
 
         // Two sure correct scores: page 3's two fixtures (needs a price for each score).
-        $cs = $this->rules->picks('two-sure-correct-score', $date)->filter(fn ($p) => $p->odds)->values();
-        $report['cs_double'] = $this->save('cs_double', $date, $cs->count() === 2 ? $cs->map(fn ($p) => self::poolRow($p))->all() : null, $rebuild);
+        if (! $only || $only === 'cs_double') {
+            $cs = $this->rules->picks('two-sure-correct-score', $date)->filter(fn ($p) => $p->odds)->values();
+            $report['cs_double'] = $this->save('cs_double', $date, $cs->count() === 2 ? $cs->map(fn ($p) => self::poolRow($p))->all() : null, $rebuild);
+        }
 
         return $report;
+    }
+
+    private ?string $onlyType = null;
+
+    /** Rebuild one slip type for a day (admin), only while none of its legs has kicked off. */
+    public function rebuildType(string $type, string $date): string
+    {
+        $this->onlyType = $type;
+        try {
+            return $this->buildFor($date, true)[$type] ?? 'skipped';
+        } finally {
+            $this->onlyType = null;
+        }
+    }
+
+    /** The site page a slip type appears on. */
+    public static function pagePath(string $type): string
+    {
+        foreach (self::PAGES as $page => $types) {
+            if ($page !== 'booking-codes-today' && in_array($type, $types, true)) {
+                return '/'.$page;
+            }
+        }
+
+        return '/sure-2-odds';
+    }
+
+    /** Legs lock one hour before the first kick-off. */
+    public static function locked(Slip $slip): bool
+    {
+        $first = $slip->legs->map(fn ($l) => $l->prediction->fixture->kickoff_at)->min();
+
+        return $first && $first->lte(now()->addHour());
     }
 
     private static function poolRow(Prediction $p): array
@@ -84,10 +125,10 @@ class SlipService
             return 'kept';
         }
         if ($existing && $rebuild) {
-            $started = $existing->legs()->with('prediction.fixture')->get()->contains(fn ($l) => $l->prediction->fixture->kickoff_at->isPast());
+            $started = $existing->legs()->with('prediction.fixture')->get()->contains(fn ($l) => $l->prediction->fixture->kickoff_at->lte(now()->addHour()));
             // never replace a slip people may already have played
             if ($started) {
-                return 'kept (a leg has kicked off)';
+                return 'kept (a leg kicks off within the hour)';
             }
             $existing->delete();
         }

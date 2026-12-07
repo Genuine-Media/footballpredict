@@ -9,8 +9,9 @@ use Illuminate\Support\Facades\Schedule;
 
 $tz = config('footballpredict.site_timezone', 'Africa/Lagos');
 
-// Every 2 hours, as on BetGenuine: fixtures and odds for the next 3 days, then the engine.
-Schedule::command('fp:cycle')->everyTwoHours()->timezone($tz)->withoutOverlapping(30);
+// Every 2 hours by default, as on BetGenuine (1, 2 or 4 in admin Settings): fixtures and odds
+// for the next 3 days, then the engine. Checked hourly; fp:cycle skips until the interval is up.
+Schedule::command('fp:cycle')->hourly()->withoutOverlapping(30);
 
 // Lock tips and record page picks one hour before each kick-off.
 Schedule::command('fp:freeze')->everyFiveMinutes()->withoutOverlapping(10);

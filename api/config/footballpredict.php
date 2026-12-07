@@ -20,6 +20,10 @@ return [
 
     'model_version' => 'BG-PPG-SCIENTIFIC-V1',
 
+    // admin.footballpredict.com. Leave ADMIN_DOMAIN empty locally to serve the admin at /admin instead.
+    'admin_domain' => env('ADMIN_DOMAIN'),
+    'admin_email_domain' => env('ADMIN_EMAIL_DOMAIN', 'footballpredict.com'),
+
     'footystats' => [
         'key' => env('FOOTYSTATS_KEY'),
         'base_url' => env('FOOTYSTATS_URL', 'https://api.football-data-api.com'),

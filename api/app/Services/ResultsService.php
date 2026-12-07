@@ -106,7 +106,8 @@ class ResultsService
 
         // Postponed or abandoned: void, and it leaves the record.
         $n['void'] = Prediction::whereNull('result')
-            ->whereHas('fixture', fn ($q) => $q->whereIn('status', ['postponed', 'abandoned']))
+            ->whereHas('fixture', fn ($q) => $q->whereIn('status', ['postponed', 'abandoned'])
+                ->where(fn ($w) => $w->whereNull('grading_status')->orWhere('grading_status', '!=', 'open')))
             ->update(['result' => 'void', 'settled_at' => now()]);
 
         Slip::where('status', 'published')->with('legs.prediction')->get()->each(function (Slip $slip) use (&$n) {

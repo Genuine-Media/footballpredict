@@ -62,6 +62,7 @@ class FixturePresenter
             'predicted_score' => $main?->predicted_score,
             'ppg' => $main ? ['home' => $main->home_ppg, 'away' => $main->away_ppg] : null,
             'matchday' => $f->matchday,
+            'grading_note' => $f->grading_note,
         ];
     }
 

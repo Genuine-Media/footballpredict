@@ -58,6 +58,7 @@ export interface Card {
   predicted_score: string | null
   ppg: { home: number; away: number } | null
   matchday: number | null
+  grading_note?: string | null
   pick?: Tip
 }
 

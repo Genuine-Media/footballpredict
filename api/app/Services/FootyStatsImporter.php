@@ -246,6 +246,11 @@ class FootyStatsImporter
         // FootyStats has no in-play state; keep "live" from API-Football until the result arrives.
         $data['status'] = ($fixture && $fixture->status === 'live' && ! $finished && $status === 'scheduled') ? 'live' : $status;
 
+        // A result an admin decided in Grading is never overwritten by a later import.
+        if ($fixture && $fixture->grading_status === 'decided') {
+            unset($data['status'], $data['ft_home'], $data['ft_away']);
+        }
+
         if (! $fixture) {
             $data['footystats_id'] = (int) $r['id'];
             $data['slug'] = $this->slugFor($league, $season, $home, $away, $kickoff, (int) $r['id']);

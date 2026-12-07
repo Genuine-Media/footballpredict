@@ -1,5 +1,4 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', fn () => response()->json(['service' => 'footballpredict-api', 'docs' => 'See README.md']));
+// The public site is the Next.js app (../web). This Laravel app serves the JSON
+// API (routes/api.php) and admin.footballpredict.com (routes/admin.php).

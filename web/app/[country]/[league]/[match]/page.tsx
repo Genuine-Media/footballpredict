@@ -100,11 +100,12 @@ export default async function MatchPage({ params }: Props) {
   const markets: [string, Tip | undefined][] = [
     ['1X2', main], ['Double chance', m.tips.DC], ['Over/Under 2.5', m.tips.OU25], ['Both teams to score', m.tips.BTTS], ['Correct score', m.tips.CS],
   ]
-  const banner = live
+  const bannerBase = live
     ? `Live score updates during the match. Our tips were locked one hour before kick-off.`
     : done && main && m.score
       ? `Final score ${m.score.home}-${m.score.away}. Our pick (${tipLabel(m, main)}) ${main.result === 'won' ? 'won' : main.result === 'lost' ? 'lost' : 'is being graded'}.`
       : m.state === 'pst' ? 'This match was postponed or abandoned. Its tips are void and leave our record.' : null
+  const banner = bannerBase && m.grading_note ? `${bannerBase} ${m.grading_note}` : bannerBase ?? (m.grading_note || null)
 
   const h = d.h2h.summary
   const h2hGoals = d.h2h.matches.map((g) => g.score.split('-').map(Number))
@@ -182,7 +183,7 @@ export default async function MatchPage({ params }: Props) {
             <div className="mk-head" aria-hidden><span className="nm">Market</span><span className="ch">Chance</span><span className="od">Odds</span><span className="tp">Tip</span></div>
             {markets.map(([name, t]) => t && (
               <div key={name} className={'mk-row' + (name === '1X2' && !done ? ' main' : '')}>
-                <span className="nm"><b>{name}</b><span>{m.labels[t.market] ?? tipLabel(m, t)}</span></span>
+                <span className="nm"><b>{name}</b><span>{m.labels[t.market] ?? tipLabel(m, t)}{t.checked_by ? ` · Checked by ${t.checked_by}` : ''}</span></span>
                 <span className="ch">{t.chance ? `${t.chance}%` : '–'}</span>
                 <span className="od">{odds(t.odds)}</span>
                 <span className="tp"><span className={dot(tipShort(t), t.result, 'big')} aria-label={`Tip ${tipLabel(m, t)}${t.result ? ', ' + t.result : ''}`}>{tipShort(t)}</span></span>
@@ -202,6 +203,7 @@ export default async function MatchPage({ params }: Props) {
                 })}
               </div>
             )}
+            {main?.note && <p className="note" style={{ marginTop: 12 }}><i aria-hidden>AN</i><span><b>Analyst note{main.checked_by ? ` (${main.checked_by})` : ''}:</b> {main.note}</span></p>}
             <p className="fine">Chance = 100 ÷ the bookmaker&apos;s odds. Tips lock one hour before kick-off and are graded at full time.</p>
           </section>
 
