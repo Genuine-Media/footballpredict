@@ -24,7 +24,9 @@ export async function api<T>(path: string, params: Record<string, string | undef
   try {
     res = await fetch(url, { next: { revalidate, tags: ['fp'] }, headers: API_HEADERS })
   } catch (e) {
-    throw new ApiError(`API unreachable: ${url}`)
+    // the reason (DNS, TLS, refused…) sits on the cause; keep it for the server log
+    const cause = (e as { cause?: { code?: string; message?: string } }).cause
+    throw new ApiError(`API unreachable: ${url} (${cause?.code ?? cause?.message ?? (e as Error).message})`)
   }
   if (res.status === 404) notFound()
   if (!res.ok) throw new ApiError(`API ${res.status} for ${url}`)
