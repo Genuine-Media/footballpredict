@@ -58,9 +58,9 @@ return [
         ['code' => 'KSA', 'name' => 'Saudi Pro League', 'country' => 'Saudi Arabia', 'country_slug' => 'saudi-arabia', 'league_slug' => 'saudi-pro-league', 'footystats' => ['Saudi Arabia Professional League', 'Saudi Arabia Pro League', 'Saudi Arabia Saudi Pro League'], 'featured' => false, 'previews' => true],
         ['code' => 'BRA', 'name' => 'Brasileirão', 'country' => 'Brazil', 'country_slug' => 'brazil', 'league_slug' => 'brasileirao', 'footystats' => ['Brazil Serie A'], 'featured' => false, 'previews' => false],
         ['code' => 'USA', 'name' => 'MLS', 'country' => 'USA', 'country_slug' => 'usa', 'league_slug' => 'mls', 'footystats' => ['USA MLS'], 'featured' => false, 'previews' => false],
-        ['code' => 'KEN', 'name' => 'Kenya Premier League', 'country' => 'Kenya', 'country_slug' => 'kenya', 'league_slug' => 'premier-league', 'footystats' => ['Kenya Premier League'], 'featured' => true, 'previews' => true],
-        ['code' => 'UGA', 'name' => 'Uganda Premier League', 'country' => 'Uganda', 'country_slug' => 'uganda', 'league_slug' => 'premier-league', 'footystats' => ['Uganda Premier League'], 'featured' => false, 'previews' => true],
-        ['code' => 'GHA', 'name' => 'Ghana Premier League', 'country' => 'Ghana', 'country_slug' => 'ghana', 'league_slug' => 'premier-league', 'footystats' => ['Ghana Premier League'], 'featured' => true, 'previews' => true],
+        ['code' => 'KEN', 'name' => 'Kenya Premier League', 'country' => 'Kenya', 'country_slug' => 'kenya', 'league_slug' => 'premier-league', 'footystats' => ['Kenya Kenyan Premier League', 'Kenya Premier League'], 'featured' => true, 'previews' => true],
+        ['code' => 'UGA', 'name' => 'Uganda Premier League', 'country' => 'Uganda', 'country_slug' => 'uganda', 'league_slug' => 'premier-league', 'footystats' => ['Uganda Uganda Premier League', 'Uganda Premier League'], 'featured' => false, 'previews' => true],
+        ['code' => 'GHA', 'name' => 'Ghana Premier League', 'country' => 'Ghana', 'country_slug' => 'ghana', 'league_slug' => 'premier-league', 'footystats' => ['Ghana Ghana Premier League', 'Ghana Premier League'], 'featured' => true, 'previews' => true],
         ['code' => 'UEL', 'name' => 'Europa League', 'country' => 'Europe', 'country_slug' => 'europe', 'league_slug' => 'europa-league', 'footystats' => ['Europe UEFA Europa League', 'International UEFA Europa League', 'UEFA Europa League'], 'featured' => false, 'previews' => false, 'active' => false],
     ],
 

@@ -34,7 +34,7 @@ export const COPY: Record<string, PageCopy> = {
     faq: [
       { q: 'Are these football predictions free?', a: 'Yes. Every prediction on this page is free, for every league we cover.' },
       { q: 'How accurate are your predictions?', a: 'It depends on the market and the odds. Our [results page](/results) shows the real win rate of each page over the last 7, 30 and 90 days.' },
-      { q: "When are today's predictions published?", a: 'Predictions go up to three days ahead and are refreshed every two hours until kick-off.' },
+      { q: "When are today's predictions published?", a: 'Predictions go up to four days ahead and are refreshed every two hours until kick-off.' },
     ],
   },
   today: {
@@ -484,7 +484,7 @@ export const HOW_WE_PREDICT = {
   h1: 'How Our Football Predictions Work',
   intro: "Every prediction on FootballPredict comes from a rules-based engine built on recent form, not a tipster's hunch. Every pick shows its odds and the chance they imply, and every result is published, so you can check us.",
   sections: [
-    ['Where the data comes from', 'Fixtures, results and bookmaker odds come from a licensed football data provider. Predictions go up to three days ahead and are refreshed every two hours until kick-off.'],
+    ['Where the data comes from', 'Fixtures, results and bookmaker odds come from a licensed football data provider. Predictions go up to four days ahead and are refreshed every two hours until kick-off.'],
     ['What the engine looks at', 'For each team, the engine takes its last six matches in the same competition and season, home and away together. It works out points per game: 3 for a win, 1 for a draw, 0 for a loss, divided by matches played. A team with fewer than two matches gets no prediction.'],
     ['From numbers to a pick', 'The gap between the two teams\' points per game decides the tip. A small gap points to a draw, a medium gap to double chance, and a big gap to a win. The bigger the gap, the stronger the pick, and the strongest picks feed our sure and odds pages. The same form numbers give our predicted score and our Over/Under 2.5 and GG picks.'],
     ['What the odds and chance mean', "Beside each pick we show the bookmaker's odds and the chance they imply (100 ÷ odds), so you can see how likely the market thinks it is. A big form gap makes a strong pick, not a sure win: strong picks still lose sometimes, occasionally several in a row."],
