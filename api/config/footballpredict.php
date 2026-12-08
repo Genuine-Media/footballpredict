@@ -30,6 +30,9 @@ return [
         'days_ahead' => 6,
     ],
 
+    // How often fp:live runs while matches are on: 30 (default) or 60 seconds.
+    'live_seconds' => (int) env('LIVE_SECONDS', 30),
+
     'api_football' => [
         'key' => env('API_FOOTBALL_KEY'),
         'base_url' => env('API_FOOTBALL_URL', 'https://v3.football.api-sports.io'),

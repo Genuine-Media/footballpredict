@@ -58,17 +58,20 @@ class LiveScoreService
             $updated++;
         }
 
-        // Games we showed as live that left the live list: ask for their final state once.
-        foreach ($ours->where('status', 'live')->whereNotIn('id', $seen) as $fixture) {
-            if (! $fixture->api_football_id || in_array($fixture->live_status, self::ENDED, true)) {
-                continue;
-            }
-            $one = Http::baseUrl(config('footballpredict.api_football.base_url'))
+        // Games we showed as live that left the live list (the whistle, usually): ask for their
+        // final state, up to 20 in one call.
+        $gone = $ours->where('status', 'live')->whereNotIn('id', $seen)
+            ->filter(fn (Fixture $f) => $f->api_football_id && ! in_array($f->live_status, self::ENDED, true))
+            ->keyBy('api_football_id');
+        foreach ($gone->chunk(20) as $chunk) {
+            $rows = Http::baseUrl(config('footballpredict.api_football.base_url'))
                 ->withHeaders(['x-apisports-key' => config('footballpredict.api_football.key')])
-                ->timeout(20)->get('/fixtures', ['id' => $fixture->api_football_id])->json('response.0');
-            if ($one) {
-                $this->apply($fixture, $one);
-                $updated++;
+                ->timeout(20)->get('/fixtures', ['ids' => $chunk->keys()->implode('-')])->json('response') ?? [];
+            foreach ($rows as $row) {
+                if ($fixture = $chunk->get($row['fixture']['id'] ?? null)) {
+                    $this->apply($fixture, $row);
+                    $updated++;
+                }
             }
         }
 
