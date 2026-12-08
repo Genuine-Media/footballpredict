@@ -66,7 +66,7 @@ export default function Header() {
           <div className="desk-only" style={{ flex: '1 1 auto', maxWidth: 420 }}><SearchBox /></div>
           <nav aria-label="Site" className="site-nav desk-only">
             {SITE_NAV.map(([label, href]) => (
-              <Link key={href} href={href} aria-current={(label === 'Predictions' && /\/predictions$|^\/npfl-predictions$|\/statistics$/.test(path) && path !== '/statistics') || (label !== 'Predictions' && path === href) ? 'page' : undefined}>{label}</Link>
+              <Link key={href} href={href} aria-current={(label === 'Predictions' && /\/predictions$|^\/npfl-predictions$|\/statistics$/.test(path) && path !== '/statistics') || (label !== 'Predictions' && (path === href || (href === '/blog' && path.startsWith('/blog/')))) ? 'page' : undefined}>{label}</Link>
             ))}
           </nav>
           <Link href={AUTH_PATH} className="signin desk-only">Sign in</Link>

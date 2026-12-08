@@ -24,5 +24,8 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('search', 'search');
     Route::get('previews', 'previews');
     Route::get('preview', 'preview');
+    Route::get('blog', 'blog');
+    Route::get('blog-post', 'blogPost');
+    Route::post('blog-view', 'blogView')->middleware('throttle:60,1');
     Route::post('convert', 'convert')->middleware('throttle:convert');
 });

@@ -602,6 +602,29 @@ class SiteController extends Controller
         return $this->ok(['article' => $article], 300);
     }
 
+    /** /blog (design: Blog). */
+    public function blog(): JsonResponse
+    {
+        return $this->ok(app(\App\Services\BlogService::class)->index(), 300);
+    }
+
+    /** One blog post. */
+    public function blogPost(Request $r): JsonResponse
+    {
+        $out = app(\App\Services\BlogService::class)->post((string) $r->query('slug'));
+        abort_unless($out, 404);
+
+        return $this->ok($out, 300);
+    }
+
+    /** A read of a post, for "Most read this week". */
+    public function blogView(Request $r): JsonResponse
+    {
+        app(\App\Services\BlogService::class)->view((string) $r->input('slug'));
+
+        return response()->json(['ok' => true])->header('Cache-Control', 'no-store');
+    }
+
     /** Booking code converter (design: Convert). */
     public function convert(Request $r): JsonResponse
     {

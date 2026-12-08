@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminsController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BlogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GameOneTwoController;
 use App\Http\Controllers\Admin\GradingController;
@@ -60,6 +61,15 @@ Route::name('admin.')->group(function () {
             Route::post('seo/page', [SeoController::class, 'save']);
             Route::get('contact-links', [SettingsController::class, 'contactIndex'])->name('contact');
             Route::post('contact-links', [SettingsController::class, 'contact']);
+        });
+
+        Route::middleware(AdminCan::class.':blog')->group(function () {
+            Route::get('blog', [BlogController::class, 'index'])->name('blog');
+            Route::get('blog/new', [BlogController::class, 'edit'])->name('blog.new');
+            Route::post('blog/new', [BlogController::class, 'save']);
+            Route::get('blog/{post}', [BlogController::class, 'edit'])->whereNumber('post')->name('blog.edit');
+            Route::post('blog/{post}', [BlogController::class, 'save'])->whereNumber('post');
+            Route::post('blog/{post}/delete', [BlogController::class, 'destroy'])->whereNumber('post')->name('blog.delete');
         });
 
         // Setup
