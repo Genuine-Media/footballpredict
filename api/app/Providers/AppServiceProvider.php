@@ -34,5 +34,14 @@ class AppServiceProvider extends ServiceProvider
                 \Illuminate\Cache\RateLimiting\Limit::perMinute(200)->by('convert-all:'.$r->ip()),
             ];
         });
+        // Member sign-in and sign-up: each visitor, and the caller as a whole.
+        \Illuminate\Support\Facades\RateLimiter::for('member', function (\Illuminate\Http\Request $r) {
+            $visitor = trim(explode(',', (string) $r->header('X-Forwarded-For'))[0]);
+
+            return [
+                \Illuminate\Cache\RateLimiting\Limit::perMinute(30)->by('member:'.$r->ip().'|'.$visitor),
+                \Illuminate\Cache\RateLimiting\Limit::perMinute(600)->by('member-all:'.$r->ip()),
+            ];
+        });
     }
 }

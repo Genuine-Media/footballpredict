@@ -137,4 +137,17 @@ return [
         ],
         'countries' => ['ng', 'gh', 'ke'],
     ],
+
+    /*
+     * Member sign-up codes. Email goes through Laravel mail (MAIL_* in .env).
+     * Texts go through Termii (https://termii.com): set TERMII_API_KEY, the
+     * account's base URL from the Termii dashboard and an approved sender ID.
+     * Without them, sign-up by phone says texts are not switched on yet.
+     */
+    'sms' => [
+        'termii_url' => env('TERMII_BASE_URL'),
+        'termii_key' => env('TERMII_API_KEY'),
+        'sender' => env('TERMII_SENDER', 'FootballPrd'),
+        'channel' => env('TERMII_CHANNEL', 'dnd'),
+    ],
 ];

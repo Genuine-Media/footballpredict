@@ -29,3 +29,23 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::post('blog-view', 'blogView')->middleware('throttle:60,1');
     Route::post('convert', 'convert')->middleware('throttle:convert');
 });
+
+// Member accounts (design: Auth and Account), called by the site's server.
+Route::prefix('v1/member')->controller(\App\Http\Controllers\MemberController::class)->middleware('throttle:member')->group(function () {
+    Route::post('signup', 'signup');
+    Route::post('verify', 'verify');
+    Route::post('resend', 'resend');
+    Route::post('signin', 'signin');
+    Route::post('forgot', 'forgot');
+    Route::post('reset', 'reset');
+    Route::get('me', 'me');
+    Route::post('profile', 'profile');
+    Route::post('phone', 'phone');
+    Route::post('prefs', 'prefs');
+    Route::post('password', 'password');
+    Route::post('two-step', 'twoStep');
+    Route::post('devices/{id}/signout', 'signoutDevice')->whereNumber('id');
+    Route::post('signout', 'signout');
+    Route::post('saved', 'saved');
+    Route::post('delete', 'destroy');
+});
