@@ -11,7 +11,7 @@ class Prediction extends Model
 
     protected $casts = [
         'is_locked' => 'boolean', 'locked_at' => 'datetime', 'generated_at' => 'datetime', 'settled_at' => 'datetime',
-        'odds' => 'float', 'implied_prob' => 'float', 'gap' => 'float', 'home_ppg' => 'float', 'away_ppg' => 'float',
+        'odds' => 'float', 'implied_prob' => 'float', 'probability' => 'float', 'gap' => 'float', 'home_ppg' => 'float', 'away_ppg' => 'float',
     ];
 
     public function fixture(): BelongsTo

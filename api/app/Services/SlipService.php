@@ -50,7 +50,9 @@ class SlipService
 
         $rated = $this->rules->bestPerFixture($fixtures, true, $minOdds);
         $pool = SlipBuilder::sortPool($rated->map(fn (Prediction $p) => self::poolRow($p))->all());
-        $veryHigh = array_values(array_filter($pool, fn ($r) => $r['rating'] >= 4));
+        // "Very High": the old engine's top rating; BetGenuine's site model rates by price (High up to 1.50,
+        // nothing higher), so its very short prices (1.30 or less) count as Very High here
+        $veryHigh = array_values(array_filter($pool, fn ($r) => $r['rating'] >= 4 || $r['odds'] <= 1.30));
 
         $only = $this->onlyType;
         foreach (config('footballpredict.defaults.slips') as $type => $default) {

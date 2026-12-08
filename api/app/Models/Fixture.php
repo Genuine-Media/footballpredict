@@ -10,7 +10,7 @@ class Fixture extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['kickoff_at' => 'datetime', 'live_updated_at' => 'datetime'];
+    protected $casts = ['kickoff_at' => 'datetime', 'live_updated_at' => 'datetime', 'model_odds' => 'array', 'probs' => 'array'];
 
     public function league(): BelongsTo
     {

@@ -7,7 +7,7 @@ use App\Models\Prediction;
 
 /**
  * JSON shapes the front end reads. Ratings and gaps stay internal: every pick
- * shows only its odds and the chance they imply (100 ÷ odds).
+ * shows its odds and its chance (the model's, else 100 ÷ odds).
  */
 class FixturePresenter
 {
@@ -59,6 +59,8 @@ class FixturePresenter
             'odds' => (object) $odds,
             'opening' => (object) $opening,
             'tips' => (object) $tips,
+            // the chances the model shows for the match (%): 1x2 [1, X, 2], dc [1X, 12, X2], ou25 [O, U], btts [GG, NG]
+            'probs' => $f->probs ? array_filter($f->probs) : null,
             'predicted_score' => $main?->predicted_score,
             'ppg' => $main ? ['home' => $main->home_ppg, 'away' => $main->away_ppg] : null,
             'matchday' => $f->matchday,
@@ -72,7 +74,8 @@ class FixturePresenter
             'market' => $p->market,
             'selection' => $p->selection,
             'odds' => $p->odds,
-            'chance' => $p->odds ? (int) round(100 / $p->odds) : null,
+            // the model's chance for the tip (BetGenuine's site model), else the chance the odds imply
+            'chance' => $p->probability !== null ? (int) round($p->probability) : ($p->odds ? (int) round(100 / $p->odds) : null),
             'result' => $p->result,
             'checked_by' => $p->checked_by,
             'note' => $p->note,
