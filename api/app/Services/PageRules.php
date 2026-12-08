@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Fixture;
+use App\Models\League;
+use App\Models\Prediction;
+use App\Models\Setting;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * Every tip page is a saved query over a day's predictions (build spec,
+ * "Page rules"). "Rated" means High or Very High; rated picks sort by rating,
+ * then gap (largest first), then kick-off. Ratings choose picks and are never
+ * sent to the site.
+ */
+class PageRules
+{
+    /** Page keys whose picks are single predictions (slip pages are handled by SlipService). */
+    public const PICK_PAGES = [
+        'home', 'today', 'tomorrow', 'tomorrow-top', 'weekend-top', 'two-sure-correct-score', 'sure-six-straight-win',
+        'sure-win-predictions', 'correct-score', '100-sure-predictions', 'draw-predictions',
+        'home-win-predictions', 'over-2-5-predictions', 'both-teams-to-score-predictions', 'gg-over-2-5', 'sure-2-odds-single',
+    ];
+
+    /** Market preference when a fixture has more than one equally rated pick. */
+    private const MARKET_ORDER = ['MAIN' => 0, 'OU25' => 1, 'BTTS' => 2, 'DC' => 3];
+
+    public static function tz(): string
+    {
+        return config('footballpredict.site_timezone', 'Africa/Lagos');
+    }
+
+    public static function today(): Carbon
+    {
+        return now(self::tz())->startOfDay();
+    }
+
+    /** UTC bounds of a site day (Lagos time). */
+    public static function dayBounds(Carbon|string $date): array
+    {
+        $d = $date instanceof Carbon ? $date->copy()->tz(self::tz())->startOfDay() : Carbon::parse($date, self::tz())->startOfDay();
+
+        return [$d->copy()->utc(), $d->copy()->addDay()->utc()];
+    }
+
+    /** Saturday and Sunday of "this weekend" for a date. */
+    public static function weekendDates(Carbon|string $date): array
+    {
+        $d = $date instanceof Carbon ? $date->copy()->tz(self::tz())->startOfDay() : Carbon::parse($date, self::tz())->startOfDay();
+        $sat = $d->isSunday() ? $d->copy()->subDay() : ($d->isSaturday() ? $d->copy() : $d->copy()->next(Carbon::SATURDAY));
+
+        return [$sat->toDateString(), $sat->copy()->addDay()->toDateString()];
+    }
+
+    /** Fixtures on site days, with everything a match row needs. */
+    public function fixturesOn(array $dates): Collection
+    {
+        $q = Fixture::with(['league', 'home', 'away', 'odds', 'predictions'])
+            ->whereHas('league', fn ($l) => $l->where('is_active', true));
+        $q->where(function ($w) use ($dates) {
+            foreach ($dates as $date) {
+                [$from, $to] = self::dayBounds($date);
+                $w->orWhereBetween('kickoff_at', [$from, $to->copy()->subSecond()]);
+            }
+        });
+
+        return $q->get()->sortBy(fn (Fixture $f) => [$f->league->sort_order, $f->kickoff_at->timestamp])->values();
+    }
+
+    /** Predictions of one market for some fixtures. */
+    private function market(Collection $fixtures, string $market): Collection
+    {
+        return $fixtures->map(fn (Fixture $f) => $f->predictions->firstWhere('market', $market))->filter()->values();
+    }
+
+    private function rated(Collection $preds): Collection
+    {
+        $min = (int) Setting::get('rated_min', 3);
+
+        return $preds->filter(fn (Prediction $p) => $p->rating !== null && $p->rating >= $min)->values();
+    }
+
+    public static function isWin(Prediction $p): bool
+    {
+        return $p->market === 'MAIN' && in_array($p->selection, ['1', '2'], true);
+    }
+
+    /** Rating desc, gap desc, kick-off asc. */
+    public static function sortRated(Collection $preds): Collection
+    {
+        return $preds->sort(function (Prediction $x, Prediction $y) {
+            return [$y->rating, $y->gap, $x->fixture->kickoff_at->timestamp, self::MARKET_ORDER[$x->market] ?? 9]
+                <=> [$x->rating, $x->gap, $y->fixture->kickoff_at->timestamp, self::MARKET_ORDER[$y->market] ?? 9];
+        })->values();
+    }
+
+    /** The best-rated market per fixture from MAIN, OU25, BTTS (and DC when asked). */
+    public function bestPerFixture(Collection $fixtures, bool $withDc = false, float $minOdds = 0): Collection
+    {
+        $markets = $withDc ? ['MAIN', 'OU25', 'BTTS', 'DC'] : ['MAIN', 'OU25', 'BTTS'];
+        $out = collect();
+        foreach ($fixtures as $f) {
+            $cands = $f->predictions->whereIn('market', $markets)
+                ->filter(fn (Prediction $p) => $p->market !== 'MAIN' || self::isWin($p))
+                ->filter(fn (Prediction $p) => $p->odds !== null && $p->odds >= $minOdds);
+            $cands = $this->rated($cands->values());
+            if ($cands->isEmpty()) {
+                continue;
+            }
+            $cands->each(fn ($p) => $p->setRelation('fixture', $f));
+            $out->push(self::sortRated($cands)->first());
+        }
+
+        return self::sortRated($out);
+    }
+
+    /**
+     * Picks for one page on one date.
+     *
+     * @return Collection<int, Prediction> with fixture relations set
+     */
+    public function picks(string $page, Carbon|string $date): Collection
+    {
+        $dates = [$date instanceof Carbon ? $date->toDateString() : $date];
+        if ($page === 'weekend-top') {
+            $dates = self::weekendDates($date);
+        }
+        $fixtures = $this->fixturesOn($dates);
+        $fixtures->each(fn (Fixture $f) => $f->predictions->each(fn ($p) => $p->setRelation('fixture', $f)));
+        $main = $this->market($fixtures, 'MAIN');
+
+        return match ($page) {
+            'home' => $this->homePicks($fixtures),
+            'today', 'tomorrow' => $main->sortBy(fn ($p) => $p->fixture->kickoff_at->timestamp)->values(),
+            'tomorrow-top', 'weekend-top', 'sure-win-predictions' => $page === 'sure-win-predictions'
+                ? $this->bestPerFixture($fixtures)
+                : $this->bestPerFixture($fixtures)->take(10)->values(),
+            'sure-six-straight-win' => self::sortRated($this->rated($main->filter(fn ($p) => self::isWin($p))))
+                ->sortByDesc('gap')->take(6)->values(),
+            'two-sure-correct-score' => $this->twoCorrectScores($fixtures, $main),
+            'correct-score' => $this->market($fixtures, 'CS')->sortBy(fn ($p) => $p->fixture->kickoff_at->timestamp)->values(),
+            '100-sure-predictions' => $this->hundredSure($fixtures),
+            'draw-predictions' => $main->where('selection', 'X')->sortBy(fn ($p) => [$p->gap, $p->fixture->kickoff_at->timestamp])->take(10)->values(),
+            'home-win-predictions' => self::sortRated($this->rated($main->where('selection', '1'))),
+            'over-2-5-predictions' => self::sortRated($this->rated($this->market($fixtures, 'OU25')->where('selection', 'O'))),
+            'both-teams-to-score-predictions' => self::sortRated($this->rated($this->market($fixtures, 'BTTS')->where('selection', 'GG'))),
+            'gg-over-2-5' => $this->ggAndOver($fixtures),
+            'sure-2-odds-single' => $this->sure2Single($fixtures),
+            default => collect(),
+        };
+    }
+
+    /** Homepage: the highest-chance 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. */
+    private function homePicks(Collection $fixtures): Collection
+    {
+        $min = (float) Setting::get('home_odds_min', 1.10);
+        $max = (float) Setting::get('home_odds_max', 1.50);
+
+        return $this->market($fixtures->filter(fn (Fixture $f) => $f->league->is_featured), 'FAV')
+            ->filter(fn (Prediction $p) => $p->odds >= $min - 1e-9 && $p->odds <= $max + 1e-9)
+            ->sortBy(fn (Prediction $p) => [$p->fixture->league->sort_order, $p->odds])->values();
+    }
+
+    /** The 2 fixtures with the largest gap among rated Win tips: their predicted scores. */
+    private function twoCorrectScores(Collection $fixtures, Collection $main): Collection
+    {
+        $top = self::sortRated($this->rated($main->filter(fn ($p) => self::isWin($p))))->sortByDesc('gap')->take(2);
+
+        return $top->map(fn (Prediction $p) => $p->fixture->predictions->firstWhere('market', 'CS'))->filter()->values();
+    }
+
+    /** The top pick in each of: Win, double chance, Over 2.5, GG. */
+    private function hundredSure(Collection $fixtures): Collection
+    {
+        $out = collect();
+        $win = self::sortRated($this->market($fixtures, 'MAIN')->filter(fn ($p) => self::isWin($p) && $p->rating))->first();
+        $dc = self::sortRated($this->market($fixtures, 'DC')->filter(fn ($p) => $p->rating && $p->selection !== '12'))->first();
+        $over = self::sortRated($this->market($fixtures, 'OU25')->where('selection', 'O')->filter(fn ($p) => $p->rating))->first();
+        $gg = self::sortRated($this->market($fixtures, 'BTTS')->where('selection', 'GG')->filter(fn ($p) => $p->rating))->first();
+        foreach ([$win, $dc, $over, $gg] as $p) {
+            if ($p) {
+                $out->push($p);
+            }
+        }
+
+        return $out;
+    }
+
+    /** Fixtures where GG and Over 2.5 are both rated. Returns the BTTS picks. */
+    private function ggAndOver(Collection $fixtures): Collection
+    {
+        $min = (int) Setting::get('rated_min', 3);
+        $out = collect();
+        foreach ($fixtures as $f) {
+            $gg = $f->predictions->first(fn ($p) => $p->market === 'BTTS' && $p->selection === 'GG' && $p->rating >= $min);
+            $ov = $f->predictions->first(fn ($p) => $p->market === 'OU25' && $p->selection === 'O' && $p->rating >= $min);
+            if ($gg && $ov) {
+                $out->push($gg);
+            }
+        }
+
+        return self::sortRated($out);
+    }
+
+    /** One rated pick with odds between 1.85 and 2.20 (Sure 2 Odds, single match). */
+    private function sure2Single(Collection $fixtures): Collection
+    {
+        $lo = (float) Setting::get('sure2_single_min', 1.85);
+        $hi = (float) Setting::get('sure2_single_max', 2.20);
+        $pool = collect();
+        foreach ($fixtures as $f) {
+            foreach ($f->predictions->whereIn('market', ['MAIN', 'OU25', 'BTTS']) as $p) {
+                if (($p->market !== 'MAIN' || self::isWin($p)) && $p->odds >= $lo && $p->odds <= $hi) {
+                    $pool->push($p);
+                }
+            }
+        }
+
+        return self::sortRated($this->rated($pool))->take(1)->values();
+    }
+
+    /** Featured leagues in display order, with counts of upcoming predicted matches. */
+    public function leagueNav(): array
+    {
+        $from = now();
+        $to = now()->addDays(4);
+
+        return League::where('is_active', true)->orderBy('sort_order')->get()->map(function (League $l) use ($from, $to) {
+            return $l->summary() + ['count' => Fixture::where('league_id', $l->id)->whereBetween('kickoff_at', [$from, $to])->count()];
+        })->all();
+    }
+}
