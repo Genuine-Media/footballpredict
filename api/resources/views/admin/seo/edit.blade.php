@@ -12,6 +12,7 @@
   ['description', 'Meta description', 'textarea', 320, 155, 'About 140–155 characters.'],
   ['h1', 'Page heading (H1)', 'input', 190, null, 'On dated pages the date is still added after it.'],
   ['intro', 'Intro text', 'textarea', 5000, null, 'The paragraph under the heading.'],
+  ['body', 'Page article (bottom of the page)', 'textarea', 30000, null, 'The SEO article under the page. ## starts a heading, ### a sub-heading, - a bullet; leave a blank line between paragraphs; [text](/path) makes a link.'],
 ])
 <div class="grid g2" style="align-items:start">
   <section class="card">
@@ -26,7 +27,7 @@
             @if ($kind === 'input')
               <input class="in" name="{{ $name }}" maxlength="{{ $max }}" value="{{ old($name, $seo->$name) }}" @if ($count) data-count="{{ $count }}" @endif>
             @else
-              <textarea class="in" name="{{ $name }}" rows="{{ $name === 'intro' ? 5 : 3 }}" maxlength="{{ $max }}" @if ($count) data-count="{{ $count }}" @endif>{{ old($name, $seo->$name) }}</textarea>
+              <textarea class="in" name="{{ $name }}" rows="{{ $name === 'body' ? 22 : ($name === 'intro' ? 5 : 3) }}" maxlength="{{ $max }}" @if ($count) data-count="{{ $count }}" @endif>{{ old($name, $seo->$name) }}</textarea>
             @endif
             <small data-help="{{ $help }}">{{ $help }}</small>
           </label>
@@ -56,7 +57,7 @@
 (function () {
   var site = @json(rtrim(config('footballpredict.site_url'), '/')), path = @json($path);
   var form = document.getElementById('seo-form'), status = document.getElementById('seo-status')
-  var els = ['title', 'description', 'h1', 'intro'].map(function (n) { return form.querySelector('[name="' + n + '"]') })
+  var els = ['title', 'description', 'h1', 'intro', 'body'].map(function (n) { return form.querySelector('[name="' + n + '"]') })
   var tokens = {}
   var fill = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return tokens[k] !== undefined ? tokens[k] : m }) }
   var same = function (el) { return el.dataset.default !== undefined && el.value.trim() === el.dataset.default.trim() }
@@ -91,7 +92,7 @@
           // this page's heading/intro can't be changed: hide the field
           el.value = ''
           el.closest('.field').hidden = true
-          document.getElementById('seo-fixed').hidden = false
+          if (el.name !== 'body') document.getElementById('seo-fixed').hidden = false
           return
         }
         el.dataset.default = def

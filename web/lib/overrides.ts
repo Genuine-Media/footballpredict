@@ -8,6 +8,8 @@ export interface SeoOverride {
   description?: string
   h1?: string
   intro?: string
+  /** the SEO article at the bottom of the page (homepage) */
+  body?: string
 }
 
 /** Per-page SEO text set in the admin (SEO), keyed by path. A page never breaks if the API is down. */

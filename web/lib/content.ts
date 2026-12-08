@@ -520,6 +520,55 @@ export const RESPONSIBLE_COPY = {
   description: 'Bet safely: set limits, spot the signs of a gambling problem, and find free, confidential help in Nigeria and online.',
 }
 
+/**
+ * The SEO article at the bottom of the homepage (editable in the admin's SEO page, "Page article").
+ * ## starts a heading, ### a sub-heading, - a bullet; a blank line separates paragraphs; [text](/path) links.
+ */
+export const HOME_ARTICLE = `## Football Predictions Today: Free Tips, Odds and Statistics
+
+FootballPredict publishes free football predictions for every match we cover today, {date}: from the Premier League, La Liga, Serie A, the Bundesliga and Ligue 1 to the Champions League, the NPFL, the Ghana Premier League and the Kenya Premier League. Every match shows our tip and its odds, the chance those odds imply, a predicted score, and our Over 2.5 and GG picks.
+
+We cover more than 300 leagues and competitions, and every prediction is free. Picks go up to three days ahead, are refreshed every two hours, and lock one hour before kick-off, so what you see at kick-off is what we are graded on.
+
+### How our football predictions work
+
+Each tip comes from a rules-based engine, not a tipster's hunch. For every team it takes the last six matches in the same competition and season, works out points per game (3 for a win, 1 for a draw), and turns the gap between the two teams into a tip: a home win, an away win, a draw or a double chance. The same form gives the predicted score, Over/Under 2.5 and both teams to score. You can read the full method on [How we predict](/how-we-predict).
+
+Beside every pick we show the bookmaker's odds and the chance they imply (100 ÷ odds), so you can judge how likely the market thinks it is.
+
+### Today, tomorrow and weekend predictions
+
+- [Today Match Predictions](/today-predictions): every match today, league by league, with live scores during the game.
+- [Tomorrow Predictions](/tomorrow-predictions): tomorrow's tips, plus the ten strongest picks for tomorrow.
+- [Weekend Predictions](/weekend-predictions): every Saturday and Sunday match in one place.
+- [Live Predictions](/live-predictions): the matches being played right now, with our tip beside the score.
+
+### Sure wins, sure odds and banker of the day
+
+Our "sure" pages keep only the day's strongest picks. [Sure Win Predictions Today](/sure-win-predictions-today) lists the picks with the biggest form gaps, [Sure Six Straight Win](/sure-six-straight-win-today) the six strongest wins, and [Banker of the Day](/banker-of-the-day) our single strongest pick. For ready-made slips, see [Sure 2 Odds](/sure-2-odds), [5 Sure Odds](/5-sure-odds), [10 Sure Odds](/10-sure-odds) and [Accumulator Tips](/accumulator-tips). They are our strongest picks, not guarantees: no football tip is 100% sure, and each page shows its real win rate.
+
+### Correct score, Over 2.5, GG and draw predictions
+
+- [Correct Score Predictions](/correct-score-predictions) and [Two Sure Correct Score](/two-sure-correct-score) for the likeliest scorelines.
+- [Over 2.5 Goals Predictions](/over-2-5-predictions) and [Both Teams to Score (GG) Predictions](/both-teams-to-score-predictions) for goals markets.
+- [Draw Predictions](/draw-predictions), [Home Win Predictions](/home-win-predictions) and [100 Sure Predictions](/100-sure-predictions) for 1X2 bettors.
+
+### Booking codes for SportyBet, Bet9ja and 1xBet
+
+Our daily slips come with [booking codes](/booking-codes-today) for SportyBet, Bet9ja and 1xBet, so you can load a slip in one step. Have a code from another bookmaker? [Convert booking codes](/convert-booking-code) between 1xBet, SportyBet, Bet9ja and more, free and with no account.
+
+### NPFL, African and European leagues
+
+Nigerian football gets the same attention as the Premier League: see [NPFL Predictions](/npfl-predictions) for every Nigeria Premier Football League match, with the table and each team's form. Our [match previews](/match-previews) cover the top 10 leagues plus the NPFL, Kenya, Uganda and Ghana, and the [blog](/blog) has betting guides and African football.
+
+### Statistics, trends and results
+
+Before you bet, check the numbers. [Football Statistics](/statistics) shows winning, unbeaten and losing streaks, Over 2.5, BTTS and clean-sheet runs for every league, and [Trends](/trends) picks out the stand-out trends for each upcoming match. Every tip is graded after full time and kept on our [results page](/results), wins and losses, with each page's hit rate over the last 7, 30 and 90 days.
+
+### Bet responsibly
+
+FootballPredict is for adults aged 18 and over. Our predictions are information, not a promise of winnings: only stake what you can afford to lose, never chase losses, and read our [responsible gambling](/responsible-gambling) page for limits and free help.`
+
 /** Fill {placeholders}. */
 export function fill(text: string, vars: Record<string, string | number | undefined>): string {
   return text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m))

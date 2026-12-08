@@ -1665,3 +1665,13 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .has-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .lg-badge.has-logo { padding: 6px; box-shadow: inset 0 0 0 1px #E4E7EC; }
 .cd.has-logo { display: inline-flex; vertical-align: middle; width: 24px; height: 18px; padding: 1px; }
+
+/* ---------- Homepage SEO article (admin: SEO → Homepage → Page article) ---------- */
+.seo-article > div { max-width: 860px; }
+.seo-article h2 { font-size: var(--s24); line-height: 1.2; }
+.seo-article h2 + p { margin-top: 12px; }
+.seo-article h3 { margin: 22px 0 0; font-family: var(--head); font-size: var(--s18); line-height: 1.3; }
+.seo-article p, .seo-article li { line-height: 1.65; }
+.seo-article ul { margin: 10px 0 0; padding-left: 20px; font-size: var(--s15); color: var(--body); }
+.seo-article li + li { margin-top: 6px; }
+.seo-article a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

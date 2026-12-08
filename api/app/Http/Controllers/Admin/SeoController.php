@@ -60,11 +60,11 @@ class SeoController extends Controller
         $path = $this->path($r);
         $d = $r->validate([
             'title' => 'nullable|string|max:190', 'description' => 'nullable|string|max:320',
-            'h1' => 'nullable|string|max:190', 'intro' => 'nullable|string|max:5000',
+            'h1' => 'nullable|string|max:190', 'intro' => 'nullable|string|max:5000', 'body' => 'nullable|string|max:30000',
         ]);
         $seo = SeoPage::firstOrNew(['path' => $path]);
         $clean = fn ($k) => ($v = trim((string) ($d[$k] ?? ''))) !== '' ? $v : null;
-        $seo->fill(['title' => $clean('title'), 'description' => $clean('description'), 'h1' => $clean('h1'), 'intro' => $clean('intro'), 'updated_by' => $r->user()->name])->save();
+        $seo->fill(['title' => $clean('title'), 'description' => $clean('description'), 'h1' => $clean('h1'), 'intro' => $clean('intro'), 'body' => $clean('body'), 'updated_by' => $r->user()->name])->save();
         AdminActivity::log('seo.update', "SEO for {$path}: ".($seo->isEmpty() ? 'back to the site\'s own text' : implode(', ', array_keys($seo->toSite()))), ['target' => 'Page '.$path]);
         WebCache::flush('seo');
 
