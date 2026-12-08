@@ -217,6 +217,10 @@ export default function MatchBoard(props: {
   after?: React.ReactNode
   right?: React.ReactNode
   autoRefresh?: boolean
+  /** only the filters and the groups (the page draws its own columns) */
+  bare?: boolean
+  /** the sort box on the market row (league pages) */
+  inlineSort?: boolean
 }) {
   const { sections, leagues = [], featured = false } = props
   const [mk, setMk] = useState<MarketKey>('1x2')
@@ -262,7 +266,7 @@ export default function MatchBoard(props: {
     ...s,
     groups: s.groups
       .filter((g) => league === 'all' || g.league.code === league)
-      .map((g) => ({ ...g, key: `${si}-${g.league.code}`, rows: sortRows(g.matches.filter(inTab)) }))
+      .map((g) => ({ ...g, key: `${si}-${g.label ?? g.league.code}`, rows: sortRows(g.matches.filter(inTab)) }))
       .filter((g) => g.rows.length > 0),
   }))
   const nothing = shown.every((s) => s.groups.length === 0)
@@ -281,41 +285,8 @@ export default function MatchBoard(props: {
     </>
   )
 
-  return (
-    <>
-      {(props.top || props.markets || props.statusTabs || props.sort || navLeagues.length > 0) && (
-        <div className="filters">
-          {props.top}
-          {props.markets && (
-            <div className="chips" role="group" aria-label="Market">
-              {MARKETS.map(([k, label]) => (
-                <button key={k} type="button" className="mchip" aria-pressed={mk === k} onClick={() => setMk(k)}>{label}</button>
-              ))}
-            </div>
-          )}
-          {(props.statusTabs || props.dayTabs || props.sort || props.tabsNote) && (
-            <div className="filter-row">
-              {props.dayTabs && (
-                <div className="chips" role="group" aria-label="Day">
-                  {([['both', mob ? 'All' : 'Both days', all.length] as const, ...sections.map((x, i) => [i, x.date ? (mob ? dayTab(x.date).short : dayTab(x.date).long) : String(i + 1), x.groups.reduce((n, g) => n + g.matches.length, 0)] as const)]).map(([k, label, n]) => (
-                    <button key={String(k)} type="button" className="chip" aria-pressed={wday === k} onClick={() => { setWday(k); setClosed({}) }}>
-                      {label}<span className="n">{n}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {props.tabsNote && <p style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--s14)', fontWeight: 600, color: 'var(--body)' }}>{props.tabsNote}</p>}
-              {props.statusTabs && (
-                <div className="chips" role="group" aria-label="Match status">
-                  {([['all', 'All'], ['live', 'Live'], ['up', 'Upcoming'], ['ft', 'Finished']] as [Tab, string][]).map(([k, label]) => (
-                    <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                      {k === 'live' && <span className="livedot" aria-hidden />}{label}<span className="n">{counts[k]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {props.sort && (
-                <label className="sortbox">
+  const sortBox = (
+    <label className="sortbox">
                   <Sort />
                   <span className="desk-only">Sort by</span>
                   <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort matches by">
@@ -325,29 +296,10 @@ export default function MatchBoard(props: {
                   </select>
                   <Chevron size={14} className="chev" />
                 </label>
-              )}
-            </div>
-          )}
-          {navLeagues.length > 1 && (
-            <div className="chips lchips" role="group" aria-label="League">
-              {navLeagues.map((l) => (
-                <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
-                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      <div className="cols">
-        {navLeagues.length > 1 && (
-          <aside className="col-left leagues-aside" aria-label="Leagues">
-            <div className="kicker">Top Leagues</div>
-            {leagueList}
-            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
-          </aside>
-        )}
-        <div className="col-main board">
+  )
+
+  const main = (
+        <div className={props.bare ? 'board-bare' : 'col-main board'}>
           {props.heading}
           {shown.map((s, si) => (
             <div key={si} style={{ display: 'contents' }}>
@@ -358,8 +310,8 @@ export default function MatchBoard(props: {
                   <section key={g.key} className="lg">
                     <h2>
                       <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
-                        <span className="code-badge" aria-hidden>{g.league.code}</span>
-                        <span className="t">{g.league.country} - {g.league.name}</span>
+                        <span className="code-badge" aria-hidden>{g.badge ?? g.league.code}</span>
+                        <span className="t">{g.label ?? `${g.league.country} - ${g.league.name}`}</span>
                         <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
                         <Chevron />
                       </button>
@@ -390,8 +342,69 @@ export default function MatchBoard(props: {
           )}
           {props.after}
         </div>
+  )
+
+  return (
+    <>
+      {(props.top || props.markets || props.statusTabs || props.sort || navLeagues.length > 0) && (
+        <div className="filters">
+          {props.top}
+          {props.markets && (
+            <div className={props.inlineSort ? 'filter-row' : undefined} style={{ display: props.inlineSort ? 'flex' : 'contents' }}>
+              <div className="chips" role="group" aria-label="Market">
+                {MARKETS.map(([k, label]) => (
+                  <button key={k} type="button" className="mchip" aria-pressed={mk === k} onClick={() => setMk(k)}>{label}</button>
+                ))}
+              </div>
+              {props.inlineSort && props.sort && sortBox}
+            </div>
+          )}
+          {(props.statusTabs || props.dayTabs || (props.sort && !props.inlineSort) || props.tabsNote) && (
+            <div className="filter-row">
+              {props.dayTabs && (
+                <div className="chips" role="group" aria-label="Day">
+                  {([['both', mob ? 'All' : 'Both days', all.length] as const, ...sections.map((x, i) => [i, x.date ? (mob ? dayTab(x.date).short : dayTab(x.date).long) : String(i + 1), x.groups.reduce((n, g) => n + g.matches.length, 0)] as const)]).map(([k, label, n]) => (
+                    <button key={String(k)} type="button" className="chip" aria-pressed={wday === k} onClick={() => { setWday(k); setClosed({}) }}>
+                      {label}<span className="n">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {props.tabsNote && <p style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--s14)', fontWeight: 600, color: 'var(--body)' }}>{props.tabsNote}</p>}
+              {props.statusTabs && (
+                <div className="chips" role="group" aria-label="Match status">
+                  {([['all', 'All'], ['live', 'Live'], ['up', 'Upcoming'], ['ft', 'Finished']] as [Tab, string][]).map(([k, label]) => (
+                    <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                      {k === 'live' && <span className="livedot" aria-hidden />}{label}<span className="n">{counts[k]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {props.sort && !props.inlineSort && sortBox}
+            </div>
+          )}
+          {navLeagues.length > 1 && (
+            <div className="chips lchips" role="group" aria-label="League">
+              {navLeagues.map((l) => (
+                <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
+                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {props.bare ? main : <div className="cols">
+        {navLeagues.length > 1 && (
+          <aside className="col-left leagues-aside" aria-label="Leagues">
+            <div className="kicker">Top Leagues</div>
+            {leagueList}
+            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
+          </aside>
+        )}
+        {main}
         {props.right && <aside className="col-right">{props.right}</aside>}
-      </div>
+      </div>}
     </>
   )
 }

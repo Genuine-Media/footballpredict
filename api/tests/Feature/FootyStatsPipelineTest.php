@@ -92,6 +92,13 @@ class FootyStatsPipelineTest extends TestCase
         $this->assertStringStartsWith('Arsenal come into this game 2nd, with 18 points from 6 matches (3.00 a game).', $page->json('page.preview.0'));
         $this->assertContains('Wolves have scored in 6 of their 6 league games.', $page->json('page.trends'));
 
+        // the design's league page: table with zones, season in numbers, leaders and trends
+        $lg = $this->getJson('/api/v1/league?code=ENG')->assertOk();
+        $lg->assertJsonPath('page.tables.all.1.team.name', 'Arsenal')->assertJsonPath('page.zones.0.2', 'Champions League')
+            ->assertJsonPath('page.tiles.0.label', 'Goals per game')->assertJsonPath('page.split', [100, 0, 0])
+            ->assertJsonPath('page.leaders.0.title', 'Most goals scored')->assertJsonPath('page.leaders.0.rows.0.team.name', 'Fulham');
+        $this->assertContains('Fulham have won five of their last five league games.', $lg->json('page.trends'));
+
         // full time arrives from FootyStats → settle
         $next->update(['status' => 'finished', 'ft_home' => 2, 'ft_away' => 0]);
         $this->artisan('fp:settle', ['--no-import' => true])->assertSuccessful();

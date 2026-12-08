@@ -70,6 +70,9 @@ export interface Pick extends Tip {
 export interface Group {
   league: League
   matches: Card[]
+  /** a day group on league pages: "Today, Friday 4 December" with a FRI badge */
+  label?: string
+  badge?: string
 }
 
 export interface HitStats {

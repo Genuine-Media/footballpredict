@@ -135,7 +135,7 @@ class MatchPageService
     }
 
     /** League table from this season's results: overall, home and away, each with form and over/under figures. */
-    private function tables(Collection $games): array
+    public function tables(Collection $games): array
     {
         $out = [];
         foreach (['all', 'home', 'away'] as $scope) {

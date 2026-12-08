@@ -499,6 +499,7 @@ class SiteController extends Controller
             'table' => $stats->map(fn ($s) => $this->statLine($s))->values()->all(),
             'league_stats' => $this->leagueStatLine($league, $season?->id),
             'leagues' => $this->rules->leagueNav(),
+            'page' => app(\App\Services\LeaguePageService::class)->build($league, $season),
         ]);
     }
 

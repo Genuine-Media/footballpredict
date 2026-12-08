@@ -1,15 +1,10 @@
 import Link from 'next/link'
-import { api } from '@/lib/api'
-import { longDate, odds, ordinal, shortDate, siteDay } from '@/lib/format'
 import { breadcrumbs, JsonLd } from '@/lib/seo'
-import { matchName, tipLabel, tipShort } from '@/lib/tips'
 import type { Base, Card, League, LeagueStats, Pick, StatLine } from '@/lib/types'
-import { EmptyState, Prose } from './Blocks'
-import KickTime from './KickTime'
-import MatchBoard from './MatchBoard'
-import { dot, PickRows } from './PickRows'
+import { Prose } from './Blocks'
+import LeagueView, { type LeaguePanelData, type LeagueTab } from './LeagueView'
 import { withSeo } from '@/lib/overrides'
-
+import { SHOW_PAGE_TEXT } from '@/lib/site'
 export interface LeagueData extends Base {
   league: League
   days: { date: string; matches: Card[] }[]
@@ -18,6 +13,7 @@ export interface LeagueData extends Base {
   table: StatLine[]
   league_stats: LeagueStats | null
   leagues: League[]
+  page: LeaguePanelData
 }
 
 export function leagueCopy(l: League, d?: LeagueData) {
@@ -56,119 +52,39 @@ export function leagueCopy(l: League, d?: LeagueData) {
   }
 }
 
-export default async function LeaguePage({ d }: { d: LeagueData }) {
+export default async function LeaguePage({ d, tab = 'predictions' }: { d: LeagueData; tab?: LeagueTab }) {
   const l = d.league
-  const c = await withSeo(leagueCopy(l, d), l.path)
-  const npfl = l.code === 'NGA'
-  const tableByTeam = new Map(d.table.map((t) => [t.team.id, t]))
-  const sections = d.days.map((day) => ({
-    title: longDate(day.date, false),
-    count: `${day.matches.length} ${day.matches.length === 1 ? 'match' : 'matches'}`,
-    groups: [{ league: l, matches: day.matches }],
-  }))
-  const upcoming = d.days.flatMap((x) => x.matches).filter((m) => m.state === 'up')
-
+  const c = await withSeo({ ...leagueCopy(l, d), h1: `${l.name} Predictions`, intro: `Free ${l.name} predictions for every match this round, with our tip and its odds, the chance those odds imply, a predicted score, and Over 2.5 and GG picks.` }, l.path)
+  const top = d.leagues.filter((x) => x.featured)
+  const nav = (top.length ? top : d.leagues).slice(0, 20)
+  if (!nav.some((x) => x.code === l.code)) nav.unshift(l)
+  const hero = (
+    <>
+      <div className="lg-top">
+        <span className="lg-badge" aria-hidden>{l.code}</span>
+        <div>
+          <p className="lg-kick">{l.country}{d.page.season ? ` · Season ${d.page.season}` : ''}</p>
+          <h1 id="lg-title">{c.h1}</h1>
+        </div>
+      </div>
+      <p className="lg-intro">{c.intro}</p>
+    </>
+  )
+  const aside = (
+    <nav aria-label="Leagues" className="lg-aside">
+      <div className="kicker">Top Leagues</div>
+      {nav.map((x) => (
+        <Link key={x.code} href={x.path} aria-current={x.code === l.code ? 'page' : undefined}>
+          <span className="code-badge" aria-hidden>{x.code}</span><span className="nm">{x.name}</span>
+        </Link>
+      ))}
+    </nav>
+  )
   return (
     <main className="wrap">
       <JsonLd data={breadcrumbs([['Home', '/'], [c.h1, l.path]])} />
-      <section className="card lg-hero" aria-labelledby="lg-title">
-        <div className="top"><span className="code-badge" aria-hidden>{l.code}</span><p className="kick">{l.country} · {l.long_name}{l.season ? ` · ${l.season}` : ''}</p></div>
-        <h1 id="lg-title" className="h1" style={{ marginTop: 10 }}>{c.h1}</h1>
-        <p className="lead">{c.intro}</p>
-        <nav className="tabs" aria-label="On this page">
-          <Link href={l.path} aria-current="page">Predictions</Link>
-          <a href="#table">Table</a>
-          <a href="#form">Form</a>
-          <a href="#results">Results</a>
-          <Link href={l.stats_path}>Stats</Link>
-        </nav>
-      </section>
-
-      {d.top.length > 0 && (
-        <>
-          <h2 className="list-h" style={{ marginTop: 16 }}>Top 3 {npfl ? 'NPFL' : l.name} picks this week</h2>
-          <section className="card picks" style={{ marginTop: 8 }}><PickRows picks={d.top} /></section>
-        </>
-      )}
-
-      <MatchBoard sections={sections} markets sort emptyText={`No ${l.name} fixtures in the next seven days. The season may be on a break.`} />
-
-      {npfl && upcoming.length > 0 && (
-        <section className="card msec" style={{ marginTop: 16 }} aria-labelledby="prev-h">
-          <h2 id="prev-h">Short previews</h2>
-          {upcoming.map((m) => {
-            const h = tableByTeam.get(m.home.id)
-            const a = tableByTeam.get(m.away.id)
-            const t = m.tips.MAIN
-            return (
-              <p key={m.id} style={{ margin: '10px 0 0', color: 'var(--body)' }}>
-                <Link href={m.path} style={{ fontWeight: 700 }}>{matchName(m)}</Link>: {m.home.name}{h ? ` (${ordinal(h.position)})` : ''} host {m.away.name}{a ? ` (${ordinal(a.position)})` : ''}.
-                {m.ppg && ` ${m.home.name} have taken ${m.ppg.home.toFixed(2)} points per game from their last six; ${m.away.name} ${m.ppg.away.toFixed(2)}.`}
-                {h && ` At home this season ${m.home.name} have won ${h.home.won}, drawn ${h.home.drawn} and lost ${h.home.lost}.`}
-                {t && ` Our tip: ${tipLabel(m, t)} (odds ${odds(t.odds)}).`}
-              </p>
-            )
-          })}
-        </section>
-      )}
-
-      <section id="table" className="card msec" style={{ marginTop: 16 }}>
-        <h2>{npfl ? 'NPFL' : l.name} table</h2>
-        {d.table.length === 0 ? <p className="sub">The table appears once the season&apos;s first results are in.</p> : (
-          <div className="table-scroll">
-            <table className="mini-table">
-              <thead><tr><th>#</th><th style={{ textAlign: 'left' }}>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead>
-              <tbody>
-                {d.table.map((r) => (
-                  <tr key={r.team.id}><td className="pos">{r.position}</td><td className="team">{r.team.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td><td>{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td><b>{r.points}</b></td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {d.table.length > 0 && (
-        <section id="form" className="card msec" style={{ marginTop: 16 }}>
-          <h2>Form: last six</h2>
-          <p className="sub">Points per game over each team&apos;s last six league matches, the window our engine uses. Oldest result first.</p>
-          <div className="table-scroll">
-            <table className="mini-table">
-              <thead><tr><th style={{ textAlign: 'left' }}>Team</th><th>Last six</th><th>PPG (last 6)</th><th>Season PPG</th></tr></thead>
-              <tbody>
-                {[...d.table].sort((a, b) => (b.ppg_last6 ?? 0) - (a.ppg_last6 ?? 0)).map((r) => (
-                  <tr key={r.team.id}>
-                    <td className="team">{r.team.name}</td>
-                    <td><span className="formpills" style={{ justifyContent: 'flex-end' }}>{(r.form ?? '').split('').map((x, i) => <span key={i} className={'fp ' + x}>{x}</span>)}</span></td>
-                    <td><b>{r.ppg_last6?.toFixed(2) ?? '–'}</b></td><td>{r.ppg.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      <section id="results" className="card msec" style={{ marginTop: 16 }}>
-        <h2>Last week&apos;s results</h2>
-        {d.last_week.length === 0 ? <p className="sub">No {l.name} results in the last seven days.</p> : d.last_week.map((m) => {
-          const t = m.tips.MAIN
-          return (
-            <Link key={m.id} href={m.path} className="frow">
-              <span className="dt">{shortDate(siteDay(m.kickoff))}</span>
-              <span className="h">{m.home.name}</span>
-              <span className="sc">{m.score ? `${m.score.home} - ${m.score.away}` : '–'}</span>
-              <span className="a">{m.away.name}</span>
-              {t ? <span className={dot(tipShort(t), t.result)} aria-label={`Our tip ${tipLabel(m, t)}${t.result ? ', ' + t.result : ''}`}>{tipShort(t)}</span> : <span style={{ width: 30 }} />}
-            </Link>
-          )
-        })}
-      </section>
-
-      {d.days.length === 0 && d.top.length === 0 && null}
-      <Prose title={c.bodyTitle} body={c.body} faq={c.faq} related />
+      <LeagueView league={l} today={d.today} days={d.days} data={d.page} hero={hero} aside={aside} initialTab={tab} />
+      {SHOW_PAGE_TEXT && <Prose title={c.bodyTitle} body={c.body} faq={c.faq} />}
     </main>
   )
 }
-
-export { EmptyState, KickTime }
