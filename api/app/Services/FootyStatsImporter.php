@@ -326,6 +326,22 @@ class FootyStatsImporter
         return 'https://cdn.footystats.org/img/'.(str_starts_with($path, 'img/') ? substr($path, 4) : $path);
     }
 
+    /**
+     * The game week, as BetGenuine reads it: FootyStats' corrected week (revised_game_week) when it has one,
+     * else game_week; none when neither is above 0. (Champions League ties can come as game_week 1 with a
+     * revised week of 6, and game weeks 1–2 are set by hand.)
+     */
+    public static function gameWeek(array $r): ?int
+    {
+        foreach (['revised_game_week', 'game_week'] as $k) {
+            if (isset($r[$k]) && is_numeric($r[$k]) && (int) $r[$k] > 0) {
+                return (int) $r[$k];
+            }
+        }
+
+        return null;
+    }
+
     private function fixture(array $r, League $league, Season $season, Team $home, Team $away): Fixture
     {
         $fixture = Fixture::firstWhere('footystats_id', (int) $r['id']);
@@ -339,7 +355,7 @@ class FootyStatsImporter
             'home_team_id' => $home->id,
             'away_team_id' => $away->id,
             'kickoff_at' => $kickoff,
-            'matchday' => isset($r['game_week']) && (int) $r['game_week'] > 0 ? (int) $r['game_week'] : null,
+            'matchday' => self::gameWeek($r),
             'ft_home' => $finished ? (int) $r['homeGoalCount'] : null,
             'ft_away' => $finished ? (int) $r['awayGoalCount'] : null,
             'ht_home' => $finished && isset($r['ht_goals_team_a']) && $r['ht_goals_team_a'] >= 0 ? (int) $r['ht_goals_team_a'] : null,
