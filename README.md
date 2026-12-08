@@ -95,6 +95,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 2. cPanel → Setup Node.js App → Create Application:
    Node.js 24 · Production · application root `footballpredict/web` · URL `footballpredict.com` · startup file `app.js`.
    Environment variables: `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `NEXT_PUBLIC_GA_ID`.
+   Also `API_IP=` the account's IP (cPanel → Server Information, "Shared IP Address"; 92.205.8.150 today). The server's own DNS can still give the API's name the domain's old address, which fails with "tlsv1 unrecognized name"; with `API_IP` the site connects straight to this server.
 3. Copy the `source /home/…/nodevenv/…/activate && cd …` command shown at the top of the app page, run it in the Terminal, then:
    ```bash
    npm install --include=dev
