@@ -6,9 +6,8 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
-    "start": "node .next/standalone/server.js",
-    "lint": "tsc --noEmit",
-    "postbuild": "node -e \"const fs=require('fs');fs.cpSync('public','.next/standalone/public',{recursive:true});fs.cpSync('.next/static','.next/standalone/.next/static',{recursive:true})\""
+    "start": "node app.js",
+    "lint": "tsc --noEmit"
   },
   "engines": {
     "node": ">=20.9.0"

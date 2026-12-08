@@ -90,16 +90,19 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 4. Sign in at `https://admin.footballpredict.com` with that email and password, then set your own password under **My Profile**. Add the rest of the team from **Admin Management** (work emails only; each gets a temporary password shown once).
 5. Optional: Settings → Admin sign-in security → IP allowlist. Add your own IP first; the page shows it.
 
-**3. Site at `footballpredict.com`.**
-1. Build (in the Terminal, or locally and upload `web/.next/standalone`):
+**3. Site at `footballpredict.com`.** (cPanel with CloudLinux: Node comes from Setup Node.js App, which keeps `node_modules` in its own virtual environment.)
+1. cPanel → Domains: `footballpredict.com` must exist as a domain (its own document root, e.g. `footballpredict.com`).
+2. cPanel → Setup Node.js App → Create Application:
+   Node.js 24 · Production · application root `footballpredict/web` · URL `footballpredict.com` · startup file `app.js`.
+   Environment variables: `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `NEXT_PUBLIC_GA_ID`.
+3. Copy the `source /home/…/nodevenv/…/activate && cd …` command shown at the top of the app page, run it in the Terminal, then:
    ```bash
-   cd ~/footballpredict/web
-   npm ci && npm run build      # also copies public/ and .next/static into .next/standalone
+   npm install --include=dev
+   NODE_OPTIONS=--max-old-space-size=2048 npm run build
    ```
-2. cPanel → Setup Node.js App → Create: Node 20+, application root `footballpredict/web/.next/standalone`, URL `footballpredict.com`, startup file `server.js`.
-3. Environment variables in that screen:
-   `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `NEXT_PUBLIC_GA_ID`.
-4. Restart the app. After a code update: `git pull`, rebuild, restart.
+   Use `npm install`, not `npm ci` (that would delete cPanel's `node_modules` link).
+4. Restart the app on the Setup Node.js App page.
+5. After a code update: `git pull`, enter the environment again, `npm install --include=dev && npm run build`, restart.
 
 **4. Launch checks** (from the build spec): SSL on; `www` and `http` 301 to `https://footballpredict.com`; `robots.txt` and `https://footballpredict.com/sitemap.xml` load; submit the sitemap in Search Console; GA4 on.
 
