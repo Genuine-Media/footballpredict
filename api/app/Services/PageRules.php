@@ -83,6 +83,17 @@ class PageRules
         return $preds->filter(fn (Prediction $p) => $p->rating !== null && $p->rating >= $min)->values();
     }
 
+    /**
+     * Goal tips (Over 2.5, GG) rated Normal or better: BetGenuine's site model rates a tip by its
+     * price (High only up to 1.50), and goal tips are rarely priced that short.
+     */
+    private function ratedGoals(Collection $preds): Collection
+    {
+        $min = min((int) Setting::get('rated_min', 3), 2);
+
+        return $preds->filter(fn (Prediction $p) => $p->rating !== null && $p->rating >= $min)->values();
+    }
+
     public static function isWin(Prediction $p): bool
     {
         return $p->market === 'MAIN' && in_array($p->selection, ['1', '2'], true);
@@ -144,8 +155,8 @@ class PageRules
             '100-sure-predictions' => $this->hundredSure($fixtures),
             'draw-predictions' => $main->where('selection', 'X')->sortBy(fn ($p) => [$p->gap, $p->fixture->kickoff_at->timestamp])->take(10)->values(),
             'home-win-predictions' => self::sortRated($this->rated($main->where('selection', '1'))),
-            'over-2-5-predictions' => self::sortRated($this->rated($this->market($fixtures, 'OU25')->where('selection', 'O'))),
-            'both-teams-to-score-predictions' => self::sortRated($this->rated($this->market($fixtures, 'BTTS')->where('selection', 'GG'))),
+            'over-2-5-predictions' => self::sortRated($this->ratedGoals($this->market($fixtures, 'OU25')->where('selection', 'O'))),
+            'both-teams-to-score-predictions' => self::sortRated($this->ratedGoals($this->market($fixtures, 'BTTS')->where('selection', 'GG'))),
             'gg-over-2-5' => $this->ggAndOver($fixtures),
             'sure-2-odds-single' => $this->sure2Single($fixtures),
             default => collect(),
@@ -241,7 +252,7 @@ class PageRules
     /** Fixtures where GG and Over 2.5 are both rated. Returns the BTTS picks. */
     private function ggAndOver(Collection $fixtures): Collection
     {
-        $min = (int) Setting::get('rated_min', 3);
+        $min = min((int) Setting::get('rated_min', 3), 2); // goal tips: Normal or better (see ratedGoals)
         $out = collect();
         foreach ($fixtures as $f) {
             $gg = $f->predictions->first(fn ($p) => $p->market === 'BTTS' && $p->selection === 'GG' && $p->rating >= $min);

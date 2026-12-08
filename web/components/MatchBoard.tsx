@@ -35,6 +35,8 @@ interface View {
 }
 
 function pctOf(o?: number) { return o ? `${Math.round(100 / o)}%` : '–' }
+/** The model's chance when the match has one, else the chance the odds imply. */
+function pct(p: number | undefined, o?: number) { return p != null ? `${Math.round(p)}%` : pctOf(o) }
 
 /** What the chance boxes, tip and odds show for one market (design: marketView). */
 export function view(c: Card, mk: MarketKey, featured: boolean): View {
@@ -43,9 +45,10 @@ export function view(c: Card, mk: MarketKey, featured: boolean): View {
     const book = mk === 'gg' ? o.BTTS : o.OU25
     const keys = mk === 'gg' ? ['GG', 'NG'] : ['O', 'U']
     const tip = (mk === 'gg' ? c.tips.BTTS : c.tips.OU25) ?? null
+    const probs = mk === 'gg' ? c.probs?.btts : c.probs?.ou25
     return {
       heads: mk === 'gg' ? ['Yes', 'No'] : ['Over', 'Under'],
-      boxes: keys.map((k) => ({ text: pctOf(book?.[k]), on: tip?.selection === k })),
+      boxes: keys.map((k, i) => ({ text: pct(probs?.[i], book?.[k]), on: tip?.selection === k })),
       odds: keys.map((k) => book?.[k]), tip,
       tipText: tip ? (mk === 'ou' ? tip.selection : tip.selection) : '–',
       tipName: tip ? tipLabel(c, tip) : 'no tip',
@@ -55,7 +58,7 @@ export function view(c: Card, mk: MarketKey, featured: boolean): View {
     const keys = ['1X', '12', 'X2']
     const tip = c.tips.DC ?? null
     return {
-      heads: keys, boxes: keys.map((k) => ({ text: pctOf(o.DC?.[k]), on: tip?.selection === k })),
+      heads: keys, boxes: keys.map((k, i) => ({ text: pct(c.probs?.dc?.[i], o.DC?.[k]), on: tip?.selection === k })),
       odds: keys.map((k) => o.DC?.[k]), tip, tipText: tip?.selection ?? '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
     }
   }
@@ -89,7 +92,7 @@ export function view(c: Card, mk: MarketKey, featured: boolean): View {
   const tip: Tip | null = (featured ? c.pick : c.tips.MAIN) ?? null
   const on = tip && ['MAIN', 'FAV', 'DC'].includes(tip.market) ? covers(tip.selection) : []
   return {
-    heads: keys, boxes: keys.map((k, i) => ({ text: pctOf(o['1X2']?.[k]), on: on.includes(i) })),
+    heads: keys, boxes: keys.map((k, i) => ({ text: pct(c.probs?.['1x2']?.[i], o['1X2']?.[k]), on: on.includes(i) })),
     odds: keys.map((k) => o['1X2']?.[k]), tip, tipText: tip ? tipShort(tip) : '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
   }
 }

@@ -66,11 +66,14 @@ class FootyStatsPipelineTest extends TestCase
         $this->artisan('fp:predict')->assertSuccessful();
         $next = Fixture::where('status', 'scheduled')->firstOrFail();
         $main = Prediction::where('fixture_id', $next->id)->where('market', 'MAIN')->firstOrFail();
-        $this->assertSame('1', $main->selection);         // gap 3.00
-        $this->assertSame(4, $main->rating);              // Very High
-        $this->assertSame('3-0', $main->predicted_score);
+        // BetGenuine's site model: goal averages 2.50 - 0.50 (Arsenal's home games, Wolves' away games) → 3 goals, 2-1;
+        // Arsenal also the bookmaker's 65%+ favourite → a straight 1; rated High by its price (1.30)
+        $this->assertSame('1', $main->selection);
+        $this->assertSame(3, $main->rating);
+        $this->assertSame('2-1', $main->predicted_score);
         $this->assertSame(1.3, $main->odds);
-        $this->assertSame('BG-PPG-SCIENTIFIC-V1', $main->model_version);
+        $this->assertSame('BG-SITE-PS41', $main->model_version);
+        $this->assertSame(1.0, round($main->gap / 3, 2)); // the server engine's PPG gap (3.00) is kept
 
         // the site sees odds and chance, never the rating
         $res = $this->getJson('/api/v1/matches?page=tomorrow')->assertOk();
@@ -102,7 +105,7 @@ class FootyStatsPipelineTest extends TestCase
         // the design's Statistics page: trend lists with the next match, top trends and league trends
         $st = $this->getJson('/api/v1/statistics')->assertOk();
         $st->assertJsonPath('top.0.title', 'Arsenal have won 6 league games in a row')->assertJsonPath('top.0.opponent', 'Wolves')
-            ->assertJsonPath('top.1.title', 'Both teams have scored in Wolves’ last 6 league games')->assertJsonPath('top.1.tip', 'NG')
+            ->assertJsonPath('top.1.title', 'Both teams have scored in Wolves’ last 6 league games')->assertJsonPath('top.1.tip', 'GG') // the site model's 2-1
             ->assertJsonPath('cats.wins.0.all.0', 6)->assertJsonPath('cats.wins.0.away', [0, []])
             ->assertJsonPath('leagues.0.games', 12)->assertJsonPath('leagues.0.home', 100);
         $arsenal = $st->json('teams.'.$st->json('cats.wins.0.team'));

@@ -55,6 +55,8 @@ export interface Card {
   odds: OddsBook
   opening: OddsBook
   tips: Partial<Record<Market, Tip>>
+  /** the model's chances in %: 1x2 [1, X, 2], dc [1X, 12, X2], ou25 [O, U], btts [GG, NG] */
+  probs?: { '1x2'?: number[]; dc?: number[]; ou25?: number[]; btts?: number[] } | null
   predicted_score: string | null
   ppg: { home: number; away: number } | null
   matchday: number | null

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Engine\BetGenuinePpgModel;
+use App\Engine\BetGenuineSiteModel;
 use App\Models\Fixture;
 use App\Models\Odd;
 use App\Models\Prediction;
@@ -12,36 +13,57 @@ use Illuminate\Support\Collection;
 /**
  * Runs the BetGenuine engine for fixtures that haven't started and aren't
  * locked, and stores one prediction row per market (build spec, "The engine").
+ *
+ * As on betgenuine.com: a match gets tips when BetGenuine's server engine
+ * (BG-PPG-SCIENTIFIC-V1: 2+ of each team's last 6 games, not game week 1–2)
+ * publishes it; the tips shown are then BetGenuine's site model
+ * (BetGenuineSiteModel: goal averages, the bookmaker's prices, its draw rule),
+ * worked out from the prices of that first prediction, kept as BetGenuine keeps
+ * them. Matches without 1X2 prices keep the server engine's own tips.
  */
 class PredictionService
 {
-    public function __construct(private BetGenuinePpgModel $model) {}
+    /** BetGenuine keeps the prices of a match's first prediction once it is this many days from today (Lagos) or nearer. */
+    public const HORIZON_DAYS = 3;
+
+    private BetGenuineSiteModel $site;
+
+    public function __construct(private BetGenuinePpgModel $model, private FormTables $forms)
+    {
+        $this->site = new BetGenuineSiteModel;
+    }
 
     /** @return array{predicted:int, skipped:int} */
     public function run(?int $days = null): array
     {
         $days ??= (int) config('footballpredict.footystats.days_ahead', 3);
         $lockAt = now()->addMinutes((int) Setting::get('lock_minutes', 60));
-        $fixtures = Fixture::with(['league', 'odds'])
+        $ids = Fixture::query()
             ->where('status', 'scheduled')
             ->where('kickoff_at', '>', $lockAt)
             ->where('kickoff_at', '<', now()->addDays($days + 1))
             ->whereHas('league', fn ($q) => $q->where('is_active', true))
-            ->get();
+            ->orderBy('kickoff_at')
+            ->pluck('id');
 
         $predicted = 0;
         $skipped = 0;
-        foreach ($fixtures as $fixture) {
-            $this->predictFixture($fixture) ? $predicted++ : $skipped++;
+        // in batches: the form tables read each batch's teams' past games at once
+        foreach ($ids->chunk(150) as $chunk) {
+            $fixtures = Fixture::with(['league', 'odds', 'predictions'])->whereIn('id', $chunk)->get();
+            $forms = $this->forms->forFixtures($fixtures);
+            foreach ($fixtures as $fixture) {
+                $this->predictFixture($fixture, $forms[$fixture->id] ?? null) ? $predicted++ : $skipped++;
+            }
         }
 
         return ['predicted' => $predicted, 'skipped' => $skipped];
     }
 
     /** True when the engine produced a tip; FAV (bookmaker favourite) is written whenever odds exist. */
-    public function predictFixture(Fixture $fixture): bool
+    public function predictFixture(Fixture $fixture, ?array $form = null): bool
     {
-        $odds = $fixture->odds->groupBy('market')->map(fn (Collection $c) => $c->pluck('odds', 'selection')->all())->all();
+        $odds = $fixture->odds->groupBy('market')->map(fn (Collection $c) => $c->pluck('odds', 'selection')->map(fn ($v) => (float) $v)->all())->all();
         $this->writeFavourite($fixture, $odds);
 
         // Game weeks 1–2 are predicted by hand in the admin panel.
@@ -66,25 +88,75 @@ class PredictionService
             'generated_at' => now(),
         ];
 
-        $rows = [
-            'MAIN' => [$out['main']['selection'], $out['main']['rating']],
-            'DC' => [$out['dc']['selection'], $out['dc']['rating']],
-            'OU25' => [$out['ou25']['selection'], $out['ou25']['rating']],
-            'BTTS' => [$out['btts']['selection'], $out['btts']['rating']],
-            'CS' => [$out['score'], $out['main']['rating']],
-        ];
+        $site = $this->sitePrediction($fixture, $odds, $form);
+        if ($site) {
+            $mainPrice = self::priceFor('MAIN', $site['main'][0], $odds);
+            // ratings as betgenuine.com: each tip by its own price (the correct score by the main tip's)
+            $rate = fn (string $m, string $sel) => BetGenuineSiteModel::rating(self::priceFor($m, $sel, $odds));
+            $rows = [
+                'MAIN' => [$site['main'][0], BetGenuineSiteModel::rating($mainPrice), $site['main'][1]],
+                'DC' => [$site['dc'][0], $rate('DC', $site['dc'][0]), $site['dc'][1]],
+                'OU25' => [$site['ou25'][0], $rate('OU25', $site['ou25'][0]), $site['ou25'][1]],
+                'BTTS' => [$site['btts'][0], $rate('BTTS', $site['btts'][0]), $site['btts'][1]],
+                'CS' => [$site['cs'][0], BetGenuineSiteModel::rating($mainPrice), $site['cs'][1]],
+            ];
+            $common = ['predicted_score' => $site['cs'][0], 'model_version' => BetGenuineSiteModel::VERSION] + $common;
+        } else {
+            $rows = [
+                'MAIN' => [$out['main']['selection'], $out['main']['rating'], null],
+                'DC' => [$out['dc']['selection'], $out['dc']['rating'], null],
+                'OU25' => [$out['ou25']['selection'], $out['ou25']['rating'], null],
+                'BTTS' => [$out['btts']['selection'], $out['btts']['rating'], null],
+                'CS' => [$out['score'], $out['main']['rating'], null],
+            ];
+        }
 
-        foreach ($rows as $market => [$selection, $rating]) {
+        foreach ($rows as $market => [$selection, $rating, $chance]) {
             $price = self::priceFor($market, $selection, $odds);
             $this->upsert($fixture, $market, $common + [
                 'selection' => $selection,
                 'rating' => $rating,
                 'odds' => $price,
                 'implied_prob' => $price ? round(100 / $price, 2) : null,
+                'probability' => $chance,
             ]);
         }
 
         return true;
+    }
+
+    /**
+     * BetGenuine's site model for a match the server engine publishes. Its prices are those of the
+     * match's first prediction inside BetGenuine's 3-day horizon (kept on the fixture), as
+     * BetGenuine keeps the numbers of its first prediction; until then, today's prices.
+     */
+    private function sitePrediction(Fixture $fixture, array $odds, ?array $form): ?array
+    {
+        $current = array_intersect_key($odds, array_flip(['1X2', 'DC', 'OU25', 'BTTS']));
+        $kept = $fixture->model_odds;
+        $use = is_array($kept) ? $kept : $current;
+        if (empty($use['1X2'])) {
+            // no 1X2 prices kept: BetGenuine's site falls back to the prices of the day (1X2, and GG/NG and goals it lacks)
+            $use = ['1X2' => $current['1X2'] ?? [], 'DC' => $use['DC'] ?? ($current['DC'] ?? [])]
+                + array_filter(['OU25' => $use['OU25'] ?? ($current['OU25'] ?? null), 'BTTS' => $use['BTTS'] ?? ($current['BTTS'] ?? null)]);
+        }
+        $form ??= $this->forms->forFixtures([$fixture])[$fixture->id] ?? null;
+        $site = $this->site->predict($use, $form);
+
+        $inHorizon = $fixture->kickoff_at->lt(PageRules::today()->addDays(self::HORIZON_DAYS + 1));
+        $updates = [];
+        if (! is_array($kept) && $inHorizon && ! empty($current['1X2'])) {
+            $updates['model_odds'] = $current;
+        }
+        $probs = $site['probs'] ?? null;
+        if ($probs !== $fixture->probs) {
+            $updates['probs'] = $probs;
+        }
+        if ($updates) {
+            $fixture->forceFill($updates)->saveQuietly();
+        }
+
+        return $site;
     }
 
     /**
@@ -172,6 +244,9 @@ class PredictionService
         $p = Prediction::firstOrNew(['fixture_id' => $fixture->id, 'market' => $market]);
         if ($p->exists && $p->is_locked) {
             return; // locked by hand or frozen before kick-off: never overwritten
+        }
+        if (! array_key_exists('probability', $data)) {
+            $data['probability'] = null;
         }
         $p->fill($data)->save();
     }
