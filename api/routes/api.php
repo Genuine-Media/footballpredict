@@ -18,6 +18,7 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('league', 'league');
     Route::get('league-statistics', 'leagueStatistics');
     Route::get('statistics', 'statistics');
+    Route::get('competitions', 'competitions');
     Route::get('trends', 'trends');
     Route::get('results', 'results');
     Route::get('sitemap', 'sitemap');

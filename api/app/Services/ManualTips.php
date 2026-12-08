@@ -14,7 +14,7 @@ use App\Models\PredictionEdit;
 class ManualTips
 {
     public const OPTIONS = [
-        'MAIN' => ['1', 'X', '2', '1X', 'X2'],
+        'MAIN' => ['1', 'X', '2', '1X', 'X2', '12'],
         'DC' => ['1X', '12', 'X2'],
         'OU25' => ['O', 'U'],
         'BTTS' => ['GG', 'NG'],

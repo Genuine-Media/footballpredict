@@ -53,6 +53,7 @@ export default async function HomePage({ searchParams }: Props) {
   const date = dateParam((await searchParams).date)
   const d = await api<Home>('home', { date })
   const isToday = d.date === d.today
+  const picks = d.groups.reduce((n, g) => n + g.matches.length, 0)
   
   // "Latest articles": newest previews and blog posts, then the standing guides
   const slides: Slide[] = (d.articles ?? []).slice(0, 4).map((x) => ({ title: x.title, href: x.path }))
@@ -187,7 +188,7 @@ export default async function HomePage({ searchParams }: Props) {
         sections={[{ groups: d.groups }]}
         leagues={d.leagues}
         top={<DayStrip days={d.days} current={d.date} liveCount={d.live_count} />}
-        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2></div>}
+        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2>{picks > 0 && <p className="ov-sub">The {picks} strongest tips of the day, at odds 1.15 to 1.65.</p>}</div>}
         emptyText="Pick another day or open All Competitions."
         after={<><Link href="/today-predictions" className="cta">All Today&apos;s Tips<Arrow /></Link>{overview}</>}
         right={right}

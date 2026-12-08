@@ -222,7 +222,7 @@ class SiteController extends Controller
             'MAIN:X', 'FAV:X' => 'Draw',
             'MAIN:1X', 'DC:1X' => $f->home->name.' or draw',
             'MAIN:X2', 'DC:X2' => $f->away->name.' or draw',
-            'DC:12' => 'Either team to win',
+            'MAIN:12', 'DC:12' => 'Either team to win',
             'OU25:O' => 'Over 2.5 goals',
             'OU25:U' => 'Under 2.5 goals',
             'BTTS:GG' => 'Both teams score',
@@ -526,6 +526,20 @@ class SiteController extends Controller
             'leagues' => $this->rules->leagueNav(),
             'page' => app(\App\Services\LeaguePageService::class)->build($league, $season) + ['previews' => app(\App\Services\PreviewService::class)->forLeague($league)],
         ]);
+    }
+
+    /** /competitions: every league we cover, by country, with its matches in the next seven days. */
+    public function competitions(): JsonResponse
+    {
+        $leagues = Cache::remember('fp:competitions', 600, function () {
+            $counts = Fixture::whereBetween('kickoff_at', [now(), now()->addDays(7)])
+                ->selectRaw('league_id, count(*) as n')->groupBy('league_id')->pluck('n', 'league_id');
+
+            return League::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
+                ->map(fn (League $l) => $l->summary() + ['count' => (int) ($counts[$l->id] ?? 0)])->values()->all();
+        });
+
+        return $this->ok($this->base() + ['leagues' => $leagues], 600);
     }
 
     /** /statistics (design: Stats): trend lists with each team's next match, top trends, league trends. */

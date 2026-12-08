@@ -1685,3 +1685,20 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .lg-toggle .n { font-size: var(--s12); font-weight: 500; color: var(--muted); }
 .lg-toggle svg { transition: transform 0.15s; }
 .lg-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* All Competitions in the league sidebar */
+.leagues-aside .all { justify-content: space-between; }
+.leagues-aside .all .chev { transition: transform .15s; }
+.leagues-aside .all .chev.up { transform: rotate(180deg); }
+.all-comps { max-height: 70vh; overflow-y: auto; padding-bottom: 4px; }
+.ac-country { padding: 10px 10px 4px; font-size: var(--s12); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ac-more { display: flex; align-items: center; min-height: 44px; padding: 0 10px; margin-top: 4px; border-top: 1px solid var(--line2); font-size: var(--s13); font-weight: 700; color: var(--ink); }
+/* /competitions */
+.comp-head { margin: 18px 0 14px; }
+.comp-head h1 { margin: 0 0 6px; }
+.comp-head p { margin: 0; color: var(--body); }
+.comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; margin-bottom: 28px; }
+.comp-card { background: #FFF; border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.comp-card h2 { margin: 0; padding: 10px 10px 6px; font-size: var(--s14); }
+.comp-card .lrow .ct { white-space: nowrap; }
+.comp-top { margin-bottom: 18px; }

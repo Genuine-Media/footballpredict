@@ -355,7 +355,9 @@ class PreviewService
         $drawShare = $n ? $d / $n : 0;
 
         // summary under the headline
-        if ($isDC) {
+        if ($tip === '12') {
+            $dek = 'A draw looks the least likely result here. Double chance 12 at '.self::f2($tipOdds).' covers either side winning.';
+        } elseif ($isDC) {
             $dek = $team[$better].' arrive in better form, but '.($drawShare >= 0.45 ? 'this fixture keeps ending level' : 'this one looks closer than the table suggests')
                 .'. Double chance '.$tip.' at '.self::f2($tipOdds).' covers the two likeliest results.';
         } elseif ($tip === 'X') {
@@ -387,9 +389,10 @@ class PreviewService
         } elseif ($n > 0) {
             $short[] = "{$h} and {$a} have met ".($n === 1 ? 'once' : 'twice').' in the games we hold: '.self::word($hw).' '.($hw === 1 ? 'win' : 'wins')." for {$h}, ".self::word($d).' '.($d === 1 ? 'draw' : 'draws').' and '.self::word($aw).' '.($aw === 1 ? 'win' : 'wins')." for {$a}.";
         }
-        $short[] = $isDC ? 'Our data research and evidence leans '.$favTeam.' to win, but the draw is too likely to ignore, so our expert picked '.$tip.'.'
+        $short[] = $tip === '12' ? 'Our data research and evidence expects a winner here, so our expert picked 12: either side to win.'
+            : ($isDC ? 'Our data research and evidence leans '.$favTeam.' to win, but the draw is too likely to ignore, so our expert picked '.$tip.'.'
             : ($tip === 'X' ? 'Our data research and evidence sees little between the sides, so our expert picked the draw.'
-                : 'Our data research and evidence leans '.$tipTeam.' to win, and our expert agrees.');
+                : 'Our data research and evidence leans '.$tipTeam.' to win, and our expert agrees.'));
 
         // form
         $lastN = self::word(min(6, $hr['P'], $ar['P']));
@@ -436,7 +439,7 @@ class PreviewService
                 .($otherLosses / $n <= 0.34 ? ', and '.$other.' have lost only '.self::word($otherLosses).' of the last '.self::num($n).' meetings.' : '.');
         }
         $p2 = [['t' => 'So '.($desk ? 'the desk backs ' : 'we back ')], ['t' => $tipLong.' at '.self::f2($tipOdds), 'b' => true]];
-        $p2[] = ['t' => $isDC ? ': it wins if '.($tip === 'X2' ? $a : ($tip === '1X' ? $h : $h.' or '.$a)).' win or if the game is drawn.' : '.'];
+        $p2[] = ['t' => $tip === '12' ? ': it wins if either side wins; only a draw loses it.' : ($isDC ? ': it wins if '.($tip === 'X2' ? $a : ($tip === '1X' ? $h : $h.' or '.$a)).' win or if the game is drawn.' : '.')];
         if ($GOALS) {
             $weak = $g['hFor'] <= $g['aFor'] ? 0 : 1;
             $p2[] = ['t' => [

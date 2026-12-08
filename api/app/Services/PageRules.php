@@ -167,11 +167,11 @@ class PageRules
             ->sortBy(fn (Prediction $p) => [$p->odds, $p->fixture->kickoff_at->timestamp])->values();
     }
 
-    /** Homepage: the highest-chance 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. */
     /**
-     * Homepage picks: "Today's Top Predictions" chosen by staff in the admin
-     * come first, in their order; then every other match's main tip, in
-     * every league we cover (homepage leagues first), like BetGenuine.
+     * Homepage "Football Expert Predictions": "Today's Top Predictions" chosen
+     * by staff in the admin come first, in their order; then the tips priced
+     * 1.15–1.65 with the highest chance, one per match, up to 10 matches Monday
+     * to Thursday and 15 Friday to Sunday (Lagos days).
      */
     private function homePicks(Collection $fixtures, string $date): Collection
     {
@@ -184,11 +184,33 @@ class PageRules
             })->filter()->unique('fixture_id')->values();
         $used = $staff->pluck('fixture_id')->flip();
 
-        $engine = $this->market($fixtures, 'MAIN')
-            ->reject(fn (Prediction $p) => $used->has($p->fixture_id))
-            ->sortBy(fn (Prediction $p) => [$p->fixture->league->is_featured ? 0 : 1, $p->fixture->league->sort_order, $p->fixture->kickoff_at->timestamp])->values();
+        $min = (float) Setting::get('home_odds_min', 1.15);
+        $max = (float) Setting::get('home_odds_max', 1.65);
+        $inRange = fn (?Prediction $p) => $p && $p->odds !== null && $p->odds >= $min - 1e-9 && $p->odds <= $max + 1e-9;
+        // one tip per match: its main tip when priced in range, else its likeliest other tip in range
+        $engine = $fixtures->reject(fn (Fixture $f) => $used->has($f->id))->map(function (Fixture $f) use ($inRange) {
+            $main = $f->predictions->firstWhere('market', 'MAIN');
+            if ($inRange($main)) {
+                return $main;
+            }
 
-        return $staff->concat($engine)->values();
+            return $f->predictions->whereIn('market', ['DC', 'OU25', 'BTTS'])->filter($inRange)->sortBy('odds')->first();
+        })->filter()
+            // highest chance (100 ÷ odds) first, then homepage leagues, then kick-off
+            ->sortBy(fn (Prediction $p) => [$p->odds, $p->fixture->league->is_featured ? 0 : 1, $p->fixture->kickoff_at->timestamp])
+            ->values();
+
+        return $staff->concat($engine)->take(max(self::homeCount($date), $staff->count()))->values();
+    }
+
+    /** How many matches the homepage lists: 10 Monday to Thursday, 15 Friday to Sunday. */
+    public static function homeCount(string $date): int
+    {
+        $d = Carbon::parse($date, self::tz());
+
+        return in_array($d->dayOfWeekIso, [5, 6, 7], true)
+            ? (int) Setting::get('home_count_weekend', 15)
+            : (int) Setting::get('home_count_weekday', 10);
     }
 
     /** The 2 fixtures with the largest gap among rated Win tips: their predicted scores. */
