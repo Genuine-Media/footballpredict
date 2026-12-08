@@ -9,6 +9,8 @@ use App\Models\Season;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns FootyStats rows into leagues/seasons, teams, fixtures and odds.
@@ -218,6 +220,48 @@ class FootyStatsImporter
         }
 
         return $n;
+    }
+
+    /**
+     * Matches past full time with no result yet (usually ones the live feed couldn't match):
+     * ask FootyStats for each one directly, so its result is graded within a minute of
+     * FootyStats having it instead of at the next 15-minute import. Each match is asked at most
+     * once a minute (once every 10 minutes when more than half an hour late), up to $max a run,
+     * to stay well inside FootyStats' hourly limit.
+     *
+     * @return int matches that now have a result
+     */
+    public function checkOverdue(int $max = 8): int
+    {
+        $due = Fixture::with('season')->whereIn('status', ['scheduled', 'live'])
+            ->whereBetween('kickoff_at', [now()->subHours(6), now()->subMinutes(105)])
+            ->whereHas('league', fn ($q) => $q->where('is_active', true))
+            ->orderByRaw('api_football_id is null desc')->orderBy('kickoff_at')
+            ->limit(60)->get();
+        $finished = 0;
+        $asked = 0;
+        foreach ($due as $f) {
+            if ($asked >= $max || ! $f->season) {
+                break;
+            }
+            $late = $f->kickoff_at->lt(now()->subMinutes(135));
+            if (! Cache::add('fp:fs-check:'.$f->id, 1, $late ? 600 : 55)) {
+                continue;
+            }
+            $asked++;
+            try {
+                $row = $this->api->match((int) $f->footystats_id);
+            } catch (\Throwable $e) {
+                Log::warning("FootyStats match {$f->footystats_id}: ".$e->getMessage());
+
+                continue;
+            }
+            if (($row['id'] ?? null) && $this->importRows([$row], $f->season) && $f->fresh()->status === 'finished') {
+                $finished++;
+            }
+        }
+
+        return $finished;
     }
 
     /** @return int fixtures written */
