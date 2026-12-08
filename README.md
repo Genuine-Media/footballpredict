@@ -100,7 +100,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
    npm install --include=dev
    NODE_OPTIONS=--max-old-space-size=2048 npm run build
    ```
-   Use `npm install`, not `npm ci` (that would delete cPanel's `node_modules` link).
+   Use `npm install`, not `npm ci` (that would delete cPanel's `node_modules` link). The build uses webpack because the server's system libraries are too old for Turbopack's native build tools.
 4. Restart the app on the Setup Node.js App page.
 5. After a code update: `git pull`, enter the environment again, `npm install --include=dev && npm run build`, restart.
 
