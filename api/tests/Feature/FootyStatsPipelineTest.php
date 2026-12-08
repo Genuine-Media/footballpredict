@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Fixture;
 use App\Models\League;
+use App\Models\LeagueStat;
 use App\Models\Prediction;
+use App\Models\Season;
+use App\Models\Team;
 use App\Services\PageRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -135,5 +138,38 @@ class FootyStatsPipelineTest extends TestCase
         // a second sync doesn't add them again
         $importer->syncLeagues();
         $this->assertSame(1, League::where('footystats_name', 'Jamaica Premier League')->count());
+    }
+
+    public function test_a_configured_league_takes_over_its_earlier_duplicate(): void
+    {
+        config(['footballpredict.footystats.key' => 'test-key']);
+        Http::fake([
+            'api.football-data-api.com/league-list*' => Http::response(['success' => true, 'data' => [
+                ['name' => 'Kenya Kenyan Premier League', 'league_name' => 'Kenyan Premier League', 'country' => 'Kenya', 'season' => [['id' => 17940, 'year' => 20262027]]],
+            ]]),
+        ]);
+        $importer = app(\App\Services\FootyStatsImporter::class);
+
+        // before Kenya's exact FootyStats name was in the config, it came in as its own league
+        $i = array_search('KEN', array_column(config('footballpredict.leagues'), 'code'), true);
+        $names = config("footballpredict.leagues.$i.footystats");
+        config(["footballpredict.leagues.$i.footystats" => ['Kenya Premier League']]);
+        $importer->syncLeagues();
+        $dupe = League::firstWhere('footystats_name', 'Kenya Kenyan Premier League');
+        $this->assertSame('KEK', $dupe->code);
+        [$h, $a] = [Team::create(['footystats_id' => 1, 'name' => 'Gor Mahia', 'slug' => 'gor-mahia']), Team::create(['footystats_id' => 2, 'name' => 'AFC Leopards', 'slug' => 'afc-leopards'])];
+        $season = Season::firstWhere('footystats_id', 17940);
+        $fixture = Fixture::create(['footystats_id' => 9001, 'league_id' => $dupe->id, 'season_id' => $season->id, 'home_team_id' => $h->id, 'away_team_id' => $a->id, 'kickoff_at' => now()->addDay(), 'slug' => 'gor-mahia-vs-afc-leopards-prediction']);
+        LeagueStat::create(['league_id' => $dupe->id, 'season_id' => $season->id, 'matches' => 10]);
+
+        // with the name in the config, KEN takes everything over and KEK goes
+        config(["footballpredict.leagues.$i.footystats" => $names]);
+        $report = implode("\n", $importer->syncLeagues());
+        $this->assertStringContainsString('KEN: took over KEK', $report);
+        $ken = League::firstWhere('code', 'KEN');
+        $this->assertNull(League::firstWhere('code', 'KEK'));
+        $this->assertSame([$ken->id, $ken->id, $ken->id], [$fixture->fresh()->league_id, $season->fresh()->league_id, LeagueStat::first()->league_id]);
+        $this->assertSame(['Kenya Kenyan Premier League', 17940], [$ken->footystats_name, (int) $ken->footystats_season_id]);
+        $this->assertSame(1, League::where('footystats_name', 'Kenya Kenyan Premier League')->count());
     }
 }

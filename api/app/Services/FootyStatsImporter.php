@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Models\Fixture;
 use App\Models\League;
+use App\Models\LeagueStat;
 use App\Models\Odd;
 use App\Models\Season;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -55,8 +57,12 @@ class FootyStatsImporter
 
                 continue;
             }
+            $merged = $this->absorbDuplicate($league, $hit['name'] ?? '');
             $current = $this->recordSeasons($league, $hit['season'] ?? []);
             $league->update(['footystats_name' => $hit['name'] ?? null]);
+            if ($merged) {
+                $report[] = "{$league->code}: took over {$merged->code} ({$merged->long_name}), added earlier as a separate league";
+            }
             $matched[] = $hit['name'] ?? '';
             $report[] = "{$league->code}: {$hit['name']} → season ".($current?->footystats_id ?? '?').' ('.($current?->label ?? '?').')';
         }
@@ -79,6 +85,31 @@ class FootyStatsImporter
         }
 
         return $report;
+    }
+
+    /**
+     * A FootyStats league can be added on its own before our config learns its exact
+     * name (Kenya's "Kenyan Premier League" became KEK while KEN stayed empty). Once the
+     * configured league matches it, its seasons, matches and stats move across and the
+     * extra league goes.
+     */
+    private function absorbDuplicate(League $league, string $name): ?League
+    {
+        $dupe = $name === '' ? null : League::where('footystats_name', $name)->whereKeyNot($league->id)->first();
+        if (! $dupe) {
+            return null;
+        }
+        DB::transaction(function () use ($dupe, $league) {
+            $seasons = Season::where('league_id', $dupe->id)->pluck('id');
+            LeagueStat::where('league_id', $league->id)->whereIn('season_id', $seasons)->delete();
+            LeagueStat::where('league_id', $dupe->id)->update(['league_id' => $league->id]);
+            Season::where('league_id', $dupe->id)->update(['league_id' => $league->id]);
+            Fixture::where('league_id', $dupe->id)->update(['league_id' => $league->id]);
+            $league->update(['footystats_season_id' => $dupe->footystats_season_id, 'season_label' => $dupe->season_label]);
+            $dupe->delete();
+        });
+
+        return $dupe;
     }
 
     /** A league from the FootyStats account that isn't in our config: tips on, not featured. */
