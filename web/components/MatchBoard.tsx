@@ -278,9 +278,9 @@ export default function MatchBoard(props: {
         const on = league === l.code
         const n = l.count ?? leagueCounts[l.code] ?? 0
         return (
-          <button key={l.code} type="button" className="lrow" aria-pressed={on} onClick={() => setLeague(on ? 'all' : l.code)}>
+          <Link key={l.code} href={l.path} className="lrow" aria-current={on ? 'page' : undefined}>
             <LeagueBadge code={l.code} /><span className="nm">{l.name}</span><span className="ct">{n}</span>
-          </button>
+          </Link>
         )
       })}
     </>
@@ -309,14 +309,28 @@ export default function MatchBoard(props: {
                 const open = !closed[g.key]
                 return (
                   <section key={g.key} className="lg">
-                    <h2>
-                      <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
-                        <LeagueBadge code={g.league.code} text={g.badge} />
-                        <span className="t">{g.label ?? `${g.league.country} - ${g.league.name}`}</span>
-                        <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
-                        <Chevron />
-                      </button>
-                    </h2>
+                    {g.label ? (
+                      <h2>
+                        <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
+                          <LeagueBadge code={g.league.code} text={g.badge} />
+                          <span className="t">{g.label}</span>
+                          <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
+                          <Chevron />
+                        </button>
+                      </h2>
+                    ) : (
+                      // the league's name opens its page; the count and arrow fold the group
+                      <h2 className="lg-head lg-head2">
+                        <Link href={g.league.path} className="lg-link">
+                          <LeagueBadge code={g.league.code} />
+                          <span className="t">{g.league.country} - {g.league.name}</span>
+                        </Link>
+                        <button type="button" className="lg-toggle" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} ${g.league.name} matches`} onClick={() => setClosed({ ...closed, [g.key]: open })}>
+                          <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
+                          <Chevron />
+                        </button>
+                      </h2>
+                    )}
                     {open && (
                       <>
                         <div className="cols-head" aria-hidden>
