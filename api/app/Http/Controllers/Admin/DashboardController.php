@@ -41,7 +41,7 @@ class DashboardController extends Controller
             $attention[] = ['title' => $pending12.' early-season '.($pending12 === 1 ? 'match needs' : 'matches need').' a tip by hand', 'note' => 'Game weeks 1–2: not enough form for the engine yet.', 'href' => route('admin.game12')];
         }
         if (! $homepage) {
-            $attention[] = ['title' => 'No homepage picks chosen for today', 'note' => 'The homepage shows the engine\'s top 1X2 picks until you choose a Top Match, Best Bets and Top Predictions.', 'href' => route('admin.homepage')];
+            $attention[] = ['title' => 'No homepage picks chosen for today', 'note' => 'The homepage lists every engine tip of the day; choose a Top Match, Best Bets and Top Predictions to lead it.', 'href' => route('admin.homepage')];
         }
         if ($n = $grading->lateCount()) {
             $attention[] = ['title' => "{$n} ".($n === 1 ? 'match has' : 'matches have').' no full-time result yet', 'note' => 'Kicked off over three hours ago. FootyStats may be late; check Grading.', 'href' => route('admin.grading', ['filter' => 'open'])];
@@ -54,7 +54,7 @@ class DashboardController extends Controller
             'stats' => [
                 ['Fixtures today', $fixtures->count(), 'Matches in the leagues we cover', route('admin.predictions')],
                 ['Published tips', $fixtures->where('main', '>', 0)->count(), $fixtures->where('main', 0)->count().' without a prediction', route('admin.predictions')],
-                ['Homepage picks', $homepage, $homepage ? 'Chosen for today' : 'Engine picks showing', route('admin.homepage')],
+                ['Homepage picks', $homepage, $homepage ? 'Chosen for today' : 'Engine tips only', route('admin.homepage')],
                 ['Needs a decision', $decide, 'Results waiting in Grading', route('admin.grading', ['filter' => 'decide'])],
                 ["Today's slips", $slips->count(), $slips->where('codes_count', '>', 0)->count().' with booking codes', route('admin.slips')],
                 ['Main tip win rate', $hit && $hit->settled ? $hit->hit_rate.'%' : '–', $hit && $hit->settled ? "{$hit->won} of {$hit->settled} won, last 7 days" : 'Starts after the first results', route('admin.tipsboard')],

@@ -1,6 +1,6 @@
 @extends('admin.layout')
 @section('title', 'Homepage Prediction Manager')
-@section('desc', 'Choose the Top Match with its expert analysis, the Best Bets and the day\'s Top Predictions. Anything you leave empty is filled by the engine\'s top 1X2 picks.')
+@section('desc', 'Choose the Top Match with its expert analysis, the Best Bets and the day\'s Top Predictions. The homepage then lists every other tip of the day, in every league we cover.')
 @section('aside')
   <form class="date-card" method="get" action="{{ route('admin.homepage') }}"><label for="hp-date">Date</label><input id="hp-date" class="in" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"></form>
 @endsection
@@ -8,7 +8,7 @@
 @php($total = ($top ? 1 : 0) + $best->count() + $list->count())
 <div class="stats">
   <div class="stat"><div class="k">Fixtures</div><div class="v">{{ $options->count() }}</div><div class="s">{{ lagos($date, 'l j F') }}</div></div>
-  <div class="stat"><div class="k">Selected</div><div class="v">{{ $total }}</div><div class="s">{{ $total ? 'Live on the homepage' : 'Engine picks showing' }}</div></div>
+  <div class="stat"><div class="k">Selected</div><div class="v">{{ $total }}</div><div class="s">{{ $total ? 'Live on the homepage' : 'Engine tips only' }}</div></div>
   <div class="stat"><div class="k">Best Bets</div><div class="v">{{ $best->count() }}</div><div class="s">4–5 recommended</div></div>
   <div class="stat"><div class="k">Top Predictions</div><div class="v">{{ $list->count() }}</div><div class="s">10 on quiet days, 15–20 at weekends</div></div>
 </div>
@@ -56,7 +56,7 @@
   </section>
 
   <section class="card">
-    <div class="card-h"><div><p class="eyebrow">Homepage list</p><h2>Today's Top Predictions</h2><p>Shown first on the homepage, in this order. The engine's top 1X2 picks follow them.</p></div><button class="btn ghost sm" type="button" data-add="pick">Add Prediction</button></div>
+    <div class="card-h"><div><p class="eyebrow">Homepage list</p><h2>Today's Top Predictions</h2><p>Shown first on the homepage, in this order. Every other tip of the day follows them.</p></div><button class="btn ghost sm" type="button" data-add="pick">Add Prediction</button></div>
     <div class="card-b" data-list="pick" data-max="{{ \App\Models\HomepagePick::LIMITS['pick'] }}">
       @foreach ($list as $i => $p)@include('admin.partials.pick-row', ['name' => "pick[{$i}]", 'n' => $i + 1, 'pick' => $p, 'options' => $options, 'removable' => true])@endforeach
     </div>
