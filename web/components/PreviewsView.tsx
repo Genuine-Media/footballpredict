@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { Base } from '@/lib/types'
 import { timeText, useVisitorTz } from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The Match Previews page (design: Previews): today's and tomorrow's previews
    by league, with how they are made and the leagues we cover. */
@@ -73,7 +74,7 @@ export default function PreviewsView({ d }: { d: PreviewsData }) {
       <div className="sv-main pv-main">
         {groups.map((g) => (
           <section key={g.code} className="pv-group">
-            <h2><span aria-hidden="true" className="code-badge">{g.code}</span><span className="t">{g.title}</span><span className="n">{g.rows.length} {g.rows.length === 1 ? 'preview' : 'previews'}</span></h2>
+            <h2><LeagueBadge code={g.code} /><span className="t">{g.title}</span><span className="n">{g.rows.length} {g.rows.length === 1 ? 'preview' : 'previews'}</span></h2>
             {g.rows.map((m) => {
               const res = graded(m)
               const live = m.state === 'live' || m.state === 'ht'
@@ -118,7 +119,7 @@ export default function PreviewsView({ d }: { d: PreviewsData }) {
               <div className="gh">{grp === 'top' ? 'Top 10 leagues' : 'Africa'}</div>
               {d.leagues.filter((l) => l.group === grp).map((l) => (
                 <button key={l.code} type="button" onClick={() => pick(l.code)}>
-                  <span aria-hidden="true" className="cb">{l.code}</span><span className="nm">{l.name}</span><span className="ct">{l.n}</span>
+                  <LeagueBadge code={l.code} className="cb" /><span className="nm">{l.name}</span><span className="ct">{l.n}</span>
                 </button>
               ))}
             </div>

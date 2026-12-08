@@ -6,6 +6,7 @@ import type { Card, Group, League, Tip } from '@/lib/types'
 import { covers, isLive, tipLabel, tipShort } from '@/lib/tips'
 import { Chevron, Down, Sort, Up } from './Icons'
 import { timeText, useVisitorTz } from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 export type MarketKey = '1x2' | 'gg' | 'ou' | 'dc' | 'corners' | 'cs'
 type Tab = 'all' | 'live' | 'up' | 'ft'
@@ -278,7 +279,7 @@ export default function MatchBoard(props: {
         const n = l.count ?? leagueCounts[l.code] ?? 0
         return (
           <button key={l.code} type="button" className="lrow" aria-pressed={on} onClick={() => setLeague(on ? 'all' : l.code)}>
-            <span className="code-badge" aria-hidden>{l.code}</span><span className="nm">{l.name}</span><span className="ct">{n}</span>
+            <LeagueBadge code={l.code} /><span className="nm">{l.name}</span><span className="ct">{n}</span>
           </button>
         )
       })}
@@ -310,7 +311,7 @@ export default function MatchBoard(props: {
                   <section key={g.key} className="lg">
                     <h2>
                       <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
-                        <span className="code-badge" aria-hidden>{g.badge ?? g.league.code}</span>
+                        <LeagueBadge code={g.league.code} text={g.badge} />
                         <span className="t">{g.label ?? `${g.league.country} - ${g.league.name}`}</span>
                         <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
                         <Chevron />
@@ -387,7 +388,7 @@ export default function MatchBoard(props: {
             <div className="chips lchips" role="group" aria-label="League">
               {navLeagues.map((l) => (
                 <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
-                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
+                  <LeagueBadge code={l.code} className="code-badge sm" />{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
                 </button>
               ))}
             </div>

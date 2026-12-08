@@ -77,6 +77,14 @@ class FootyStatsClient
     }
 
     /** Teams of a league season (used only when match rows lack team names). */
+    /** One league season's details; its "image" is the competition logo. */
+    public function leagueSeason(int $seasonId): array
+    {
+        $data = $this->get('league-season', ['season_id' => $seasonId])['data'] ?? [];
+
+        return array_is_list($data) ? ($data[0] ?? []) : $data;
+    }
+
     public function leagueTeams(int $seasonId): array
     {
         return $this->get('league-teams', ['season_id' => $seasonId])['data'] ?? [];

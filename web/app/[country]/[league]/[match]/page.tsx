@@ -8,6 +8,7 @@ import type { Analysis, Base, Card, League, LeagueStats, StatLine, Tip } from '@
 import { FormBlocks, HeadToHead, LeagueTable, type H2HRow, type ResultRow, type TableRow } from '@/components/MatchSections'
 import KickTime from '@/components/KickTime'
 import { Arrow } from '@/components/Icons'
+import { LeagueBadge } from '@/components/LeagueBadge'
 
 interface FormRow { date: string; path: string; venue: 'H' | 'A'; opponent: Card['home']; score: string; result: 'W' | 'D' | 'L'; competition: string; same_competition: boolean }
 interface MatchData extends Base {
@@ -144,7 +145,7 @@ export default async function MatchPage({ params }: Props) {
       <h1 className="sr-only">{H} vs {A} Prediction – {L.name}, {longDate(day, false)}</h1>
       <section id="pred" className="mv-hero" aria-label="Scoreboard">
         <div className="meta">
-          <span className="l"><span className="b" aria-hidden>{L.code}</span><span className="t">{L.name}{P.round ? ` · Round ${P.round}` : ''}</span></span>
+          <span className="l"><LeagueBadge code={L.code} className="b" /><span className="t">{L.name}{P.round ? ` · Round ${P.round}` : ''}</span></span>
           <span className="r">{P.venue ?? ''}</span>
         </div>
         <div className="grid">

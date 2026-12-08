@@ -23,6 +23,7 @@ use App\Services\SlipService;
 use App\Services\TrendsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -32,6 +33,9 @@ use Illuminate\Support\Collection;
  */
 class SiteController extends Controller
 {
+    /** Where FootyStats keeps its images; the site's league badges add it back. */
+    public const LOGO_BASE = 'https://cdn.footystats.org/img/';
+
     public function __construct(
         private PageRules $rules,
         private SlipService $slips,
@@ -71,7 +75,18 @@ class SiteController extends Controller
     /** Leagues for menus, with upcoming match counts. */
     public function meta(): JsonResponse
     {
-        return $this->ok(['leagues' => $this->rules->leagueNav(), 'contact' => self::contact()], 300);
+        return $this->ok(['leagues' => $this->rules->leagueNav(), 'contact' => self::contact(), 'logos' => self::logos()], 300);
+    }
+
+    /**
+     * League code => logo, for the badges on every page. Addresses on FootyStats' image server are
+     * sent without their common start (the site adds it back) to keep every page small.
+     */
+    public static function logos(): array
+    {
+        return League::where('is_active', true)->whereNotNull('image')->pluck('image', 'code')
+            ->map(fn (string $url) => str_starts_with($url, self::LOGO_BASE) ? substr($url, strlen(self::LOGO_BASE)) : $url)
+            ->all();
     }
 
     /** WhatsApp and Telegram buttons (admin: Contact links). Empty values hide the button. */
@@ -515,7 +530,10 @@ class SiteController extends Controller
     /** /statistics (design: Stats): trend lists with each team's next match, top trends, league trends. */
     public function statistics(): JsonResponse
     {
-        return $this->ok(app(\App\Services\StreaksService::class)->statsPage(), 600);
+        // the whole season of every active league: worked out once every 10 minutes, not on each visit
+        $data = Cache::remember('fp:statistics:'.PageRules::today()->toDateString(), 600, fn () => app(\App\Services\StreaksService::class)->statsPage());
+
+        return $this->ok($data, 600);
     }
 
     public function leagueStatistics(Request $r): JsonResponse
@@ -535,7 +553,9 @@ class SiteController extends Controller
     /** /trends (design: Trends): each match's stand-out trends, today to three days ahead. */
     public function trends(Request $r): JsonResponse
     {
-        return $this->ok(app(\App\Services\StreaksService::class)->trendsPage(3), 300);
+        $data = Cache::remember('fp:trends:'.PageRules::today()->toDateString(), 300, fn () => app(\App\Services\StreaksService::class)->trendsPage(3));
+
+        return $this->ok($data, 300);
     }
 
     /** Results: one day's page picks, won or lost, and every page's hit rate. */

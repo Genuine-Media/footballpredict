@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { dayText, timeText, useVisitorTz } from './KickTime'
 import type { Base } from '@/lib/types'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The Statistics page (design: Stats): top trends today, trend lists with each
    team's next match, league trends this season and how streaks are counted. */
@@ -141,7 +142,7 @@ export default function StatsView({ d }: { d: StatsData }) {
       <div role="group" aria-label="League" className="st-lchips phone-flex">
         {chips.map((l) => (
           <button key={l.code} type="button" aria-pressed={league === l.code} onClick={() => { setLeague(league === l.code ? 'all' : l.code); reset() }}>
-            <span aria-hidden="true" className="code-badge sm">{l.code}</span>{l.name} <span className="n">{l.n}</span>
+            <LeagueBadge code={l.code} className="code-badge sm" />{l.name} <span className="n">{l.n}</span>
           </button>
         ))}
       </div>
@@ -172,7 +173,7 @@ export default function StatsView({ d }: { d: StatsData }) {
             return (
               <Link key={key} href={n?.path ?? t.league_path} aria-label={aria} className="st-row">
                 <span className="c-team">
-                  <span aria-hidden="true" className="code-badge">{t.code}</span>
+                  <LeagueBadge code={t.code} />
                   <span className="nm"><b>{t.name}</b><small>{t.league}</small></span>
                   <span className="phone-only st-count-m">{count}</span>
                 </span>

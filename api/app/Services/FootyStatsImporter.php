@@ -270,9 +270,16 @@ class FootyStatsImporter
         return $team;
     }
 
-    private static function image(string $path): string
+    /** A FootyStats image path as a full address on their image server. */
+    public static function image(string $path): string
     {
-        return str_starts_with($path, 'http') ? $path : 'https://cdn.footystats.org/img/'.ltrim($path, '/');
+        if (str_starts_with($path, 'http')) {
+            return $path;
+        }
+        $path = ltrim($path, '/');
+
+        // "teams/x.png", "img/teams/x.png" and "/img/teams/x.png" all mean the same file
+        return 'https://cdn.footystats.org/img/'.(str_starts_with($path, 'img/') ? substr($path, 4) : $path);
     }
 
     private function fixture(array $r, League $league, Season $season, Team $home, Team $away): Fixture

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import Header from '@/components/Header'
+import { LogoProvider } from '@/components/LeagueBadge'
 import { Footer, TabBar } from '@/components/Footer'
 import { api } from '@/lib/api'
 import { SITE_URL } from '@/lib/format'
@@ -23,17 +24,21 @@ const GA = process.env.NEXT_PUBLIC_GA_ID
 // so building the site never depends on the API being up.
 export const dynamic = 'force-dynamic'
 
-/** WhatsApp and Telegram buttons, set in the admin (Contact links). The site still renders if the API is down. */
-async function contactLinks(): Promise<Contact> {
+/**
+ * WhatsApp and Telegram buttons (admin: Contact links) and the league logos for badges.
+ * The site still renders if the API is down: no buttons, and badges show the league code.
+ */
+async function siteMeta(): Promise<{ contact: Contact; logos: Record<string, string> }> {
   try {
-    return (await api<Base & { contact?: Contact }>('meta', {}, 300)).contact ?? { whatsapp: null, telegram: null }
+    const m = await api<Base & { contact?: Contact; logos?: Record<string, string> | [] }>('meta', {}, 300)
+    return { contact: m.contact ?? { whatsapp: null, telegram: null }, logos: Array.isArray(m.logos) ? {} : (m.logos ?? {}) }
   } catch {
-    return { whatsapp: null, telegram: null }
+    return { contact: { whatsapp: null, telegram: null }, logos: {} }
   }
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const contact = await contactLinks()
+  const { contact, logos } = await siteMeta()
   return (
     <html lang="en">
       <head>
@@ -42,10 +47,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" />
       </head>
       <body>
-        <Header />
-        {children}
-        <Footer contact={contact} />
-        <TabBar />
+        <LogoProvider logos={logos}>
+          <Header />
+          {children}
+          <Footer contact={contact} />
+          <TabBar />
+        </LogoProvider>
         {GA && (
           <>
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA}`} strategy="afterInteractive" />

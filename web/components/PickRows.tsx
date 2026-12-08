@@ -3,6 +3,7 @@ import { odds } from '@/lib/format'
 import { isLive, matchName, tipLabel, tipShort } from '@/lib/tips'
 import type { Pick } from '@/lib/types'
 import KickTime from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 export function dot(text: string, result?: string | null, extra = '') {
   return 'tipdot' + (text.length > 2 ? ' l3' : text.length > 1 ? ' l2' : '') + (result ? ' ' + result : '') + (extra ? ' ' + extra : '')
@@ -21,7 +22,7 @@ export function PickRows({ picks, labels }: { picks: Pick[]; labels?: string[] }
             <span className="rk">{i + 1}</span>
             <span className="bd">
               <span className="mt">
-                <span className="code-badge sm" aria-hidden>{f.league.code}</span>
+                <LeagueBadge code={f.league.code} className="code-badge sm" />
                 {labels?.[i] && <b style={{ color: 'var(--ink)' }}>{labels[i]} ·</b>}
                 <span className={'st' + (live ? ' live' : '')}>{f.state === 'up' ? <KickTime iso={f.kickoff} withDay /> : f.minute}</span>
               </span>
