@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { SITE_URL } from '@/lib/format'
-import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
+import { breadcrumbs, JsonLd, meta, OG_IMAGE, PUBLISHER } from '@/lib/seo'
 import type { Base } from '@/lib/types'
 import ArticleView, { type ArticleData } from '@/components/ArticleView'
 
@@ -24,8 +24,8 @@ export default async function Page({ params }: Props) {
     <main className="wrap st ar-page">
       <JsonLd data={[
         breadcrumbs([['Home', '/'], ['Match Previews', '/match-previews'], [`${a.h} vs ${a.a}`, a.path]]),
-        { '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.dek, datePublished: a.published, mainEntityOfPage: url,
-          author: { '@type': 'Organization', name: a.author }, publisher: { '@type': 'Organization', name: 'FootballPredict', url: SITE_URL } },
+        { '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.dek, datePublished: a.published, dateModified: a.published, mainEntityOfPage: url,
+          image: [OG_IMAGE.url], author: { '@type': 'Organization', name: a.author, url: `${SITE_URL}/` }, publisher: PUBLISHER },
       ]} />
       <div aria-hidden="true" className="ar-crumb"><br /></div>
       <ArticleView a={a} url={url} today={today} />

@@ -16,9 +16,13 @@ export async function meta(title: string, description: string, path: string, opt
     description,
     alternates: { canonical: `${SITE_URL}${path}` },
     robots: opts.index === false ? { index: false, follow: true } : { index: true, follow: true },
-    openGraph: { title: full, description, url: `${SITE_URL}${path}`, siteName: 'FootballPredict', type: 'website' },
+    openGraph: { title: full, description, url: `${SITE_URL}${path}`, siteName: 'FootballPredict', type: 'website', locale: 'en_NG', images: [OG_IMAGE] },
+    twitter: { card: 'summary_large_image', title: full, description, images: [OG_IMAGE.url] },
   }
 }
+
+/** The share picture for WhatsApp, Telegram, X and Facebook links (public/og.png). */
+export const OG_IMAGE = { url: `${SITE_URL}/og.png`, width: 1200, height: 630, alt: 'FootballPredict – football predictions, tips and odds for every match today' }
 
 export function breadcrumbs(items: [string, string][]) {
   return {
@@ -31,3 +35,6 @@ export function breadcrumbs(items: [string, string][]) {
 export function JsonLd({ data }: { data: object | object[] }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
 }
+
+/** Publisher for article schema (previews and blog posts). */
+export const PUBLISHER = { '@type': 'Organization', name: 'FootballPredict', url: `${SITE_URL}/`, logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png`, width: 512, height: 512 } }

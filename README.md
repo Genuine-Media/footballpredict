@@ -95,7 +95,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 1. cPanel → Domains: `footballpredict.com` must exist as a domain (its own document root, e.g. `footballpredict.com`).
 2. cPanel → Setup Node.js App → Create Application:
    Node.js 24 · Production · application root `footballpredict/web` · URL `footballpredict.com` · startup file `app.js`.
-   Environment variables: `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `NEXT_PUBLIC_GA_ID`.
+   Environment variables: `API_URL=https://api.footballpredict.com/api/v1`, `NEXT_PUBLIC_SITE_URL=https://footballpredict.com`, `REVALIDATE_SECRET=` (same as the API's `WEB_REVALIDATE_SECRET`), optional `GA_ID` (Google Analytics 4 measurement ID, `G-…`) and `GOOGLE_SITE_VERIFICATION` (the content of Search Console's HTML tag). Both are read when pages are served, so changing them needs only a restart.
    Also `API_IP=` the account's IP (cPanel → Server Information, "Shared IP Address"; 92.205.8.150 today). The server's own DNS can still give the API's name the domain's old address, which fails with "tlsv1 unrecognized name"; with `API_IP` the site connects straight to this server.
 3. Copy the `source /home/…/nodevenv/…/activate && cd …` command shown at the top of the app page, run it in the Terminal, then:
    ```bash
@@ -106,7 +106,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 4. Restart the app on the Setup Node.js App page.
 5. After a code update: `git pull`, enter the environment again, `npm install --include=dev && npm run build`, restart.
 
-**4. Launch checks** (from the build spec): SSL on; `www` and `http` 301 to `https://footballpredict.com`; `robots.txt` and `https://footballpredict.com/sitemap.xml` load; submit the sitemap in Search Console; GA4 on.
+**4. Launch checks** (from the build spec): SSL on; `http` redirects to `https` (cPanel/Cloudflare) and `www` to `https://footballpredict.com` (the site does this itself); `robots.txt` and `https://footballpredict.com/sitemap.xml` load; submit the sitemap in Search Console; GA4 on (`GA_ID`).
 
 ## Day-to-day work
 

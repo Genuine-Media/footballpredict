@@ -24,6 +24,7 @@ use App\Services\TrendsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -668,20 +669,12 @@ class SiteController extends Controller
         return response()->json($out)->header('Cache-Control', 'no-store');
     }
 
+    /**
+     * Sitemap index data: leagues, match previews and the months that have match pages.
+     * The match pages themselves come month by month from sitemapMatches().
+     */
     public function sitemap(): JsonResponse
     {
-        $min = (int) Setting::get('index_min_matches', 5);
-        $recent = Fixture::where('status', 'finished')->where('kickoff_at', '>', now()->subDays(120))
-            ->selectRaw('home_team_id as t')->get()->pluck('t')
-            ->merge(Fixture::where('status', 'finished')->where('kickoff_at', '>', now()->subDays(120))->pluck('away_team_id'))
-            ->countBy();
-        $matches = Fixture::with('league')->whereHas('league', fn ($q) => $q->where('is_active', true))
-            ->where('kickoff_at', '>', now()->subDays(400))->orderByDesc('kickoff_at')->get()
-            ->filter(fn ($f) => ($recent[$f->home_team_id] ?? 0) >= $min && ($recent[$f->away_team_id] ?? 0) >= $min)
-            ->unique(fn ($f) => $f->league_id.'|'.$f->slug)
-            ->map(fn ($f) => ['path' => $f->path(), 'lastmod' => $f->updated_at->toIso8601ZuluString(), 'month' => $f->kickoff_at->format('Y-m')])
-            ->values()->all();
-
         // match previews: the last 60 days and the next two, in the leagues we write them for
         $previews = Fixture::whereHas('league', fn ($q) => $q->where('is_active', true)->where('has_previews', true))
             ->whereBetween('kickoff_at', [now()->subDays(60), now()->addDays(2)])
@@ -690,9 +683,87 @@ class SiteController extends Controller
 
         return $this->ok([
             'leagues' => League::where('is_active', true)->orderBy('sort_order')->get()->map(fn ($l) => $l->summary())->all(),
-            'matches' => $matches,
+            'months' => $this->sitemapMonths(),
             'previews' => $previews,
+            'posts' => \App\Models\BlogPost::live()->orderByDesc('published_at')->get(['slug', 'updated_at'])
+                ->map(fn ($p) => ['path' => '/blog/'.$p->slug, 'lastmod' => $p->updated_at->toIso8601ZuluString()])->all(),
         ], 3600);
+    }
+
+    /** One month's match pages for /sitemaps/matches-YYYY-MM.xml. */
+    public function sitemapMatches(Request $r): JsonResponse
+    {
+        $month = (string) $r->query('month');
+        abort_unless(preg_match('/^\d{4}-\d{2}$/', $month) === 1, 404);
+        $lines = Cache::get('fp:sitemap:m:'.$month);
+        if ($lines === null) {
+            Cache::forget('fp:sitemap:months');
+            $lines = in_array($month, $this->sitemapMonths(), true) ? Cache::get('fp:sitemap:m:'.$month, '') : '';
+        }
+        $matches = [];
+        foreach (explode("\n", trim($lines)) as $line) {
+            if ($line !== '') {
+                [$path, $lastmod] = explode("\t", $line);
+                $matches[] = ['path' => $path, 'lastmod' => $lastmod];
+            }
+        }
+
+        return $this->ok(['month' => $month, 'matches' => $matches], 3600);
+    }
+
+    /**
+     * Match pages worth indexing, newest first: one per address (a pairing's latest match in the
+     * league, since the address is reused across seasons), both teams with enough games in the last
+     * 120 days. Read a month at a time so 360+ leagues stay within the host's memory; each month's
+     * list is kept in the cache for its own sitemap file.
+     *
+     * @return string[] months (YYYY-MM), newest first
+     */
+    private function sitemapMonths(): array
+    {
+        return Cache::remember('fp:sitemap:months', 3600, function () {
+            $min = (int) Setting::get('index_min_matches', 5);
+            $recent = [];
+            foreach (['home_team_id', 'away_team_id'] as $col) {
+                $rows = DB::table('fixtures')->where('status', 'finished')->where('kickoff_at', '>', now()->subDays(120))
+                    ->groupBy($col)->selectRaw("{$col} as t, count(*) as n")->get();
+                foreach ($rows as $r) {
+                    $recent[(int) $r->t] = ($recent[(int) $r->t] ?? 0) + (int) $r->n;
+                }
+            }
+            $last = DB::table('fixtures')->max('kickoff_at');
+            if (! $last) {
+                return [];
+            }
+            $from = now()->subDays(400);
+            $seen = [];
+            $months = [];
+            for ($m = Carbon::parse($last, 'UTC')->startOfMonth(); $m->copy()->addMonth()->gt($from); $m->subMonth()) {
+                $rows = DB::table('fixtures as f')->join('leagues as l', 'l.id', '=', 'f.league_id')->where('l.is_active', true)
+                    ->where('f.kickoff_at', '>=', $m->copy()->max($from))->where('f.kickoff_at', '<', $m->copy()->addMonth())
+                    ->orderByDesc('f.kickoff_at')
+                    ->get(['f.league_id', 'f.home_team_id', 'f.away_team_id', 'f.slug', 'f.kickoff_at', 'f.updated_at', 'l.country_slug', 'l.league_slug']);
+                $lines = '';
+                foreach ($rows as $f) {
+                    if (($recent[(int) $f->home_team_id] ?? 0) < $min || ($recent[(int) $f->away_team_id] ?? 0) < $min) {
+                        continue;
+                    }
+                    $key = $f->league_id.'|'.$f->slug;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $lastmod = Carbon::parse($f->updated_at ?? $f->kickoff_at, 'UTC')->toIso8601ZuluString();
+                    $lines .= '/'.$f->country_slug.'/'.$f->league_slug.'/'.$f->slug."\t".$lastmod."\n";
+                }
+                if ($lines !== '') {
+                    Cache::put('fp:sitemap:m:'.$m->format('Y-m'), $lines, 7200);
+                    $months[] = $m->format('Y-m');
+                }
+            }
+
+            return $months;
+        });
     }
 
     public function search(Request $r): JsonResponse

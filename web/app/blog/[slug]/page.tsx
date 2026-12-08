@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { SITE_URL } from '@/lib/format'
-import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
+import { breadcrumbs, JsonLd, meta, OG_IMAGE, PUBLISHER } from '@/lib/seo'
 import type { Base } from '@/lib/types'
 import Rich from '@/components/Rich'
 import Cover from '@/components/BlogCovers'
@@ -47,7 +47,7 @@ export default async function Page({ params }: Props) {
       <JsonLd data={[
         breadcrumbs([['Home', '/'], ['Blog', '/blog'], [p.title, p.path]]),
         { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.excerpt ?? undefined, datePublished: p.published_at, dateModified: p.updated_at ?? p.published_at,
-          mainEntityOfPage: url, author: { '@type': 'Organization', name: p.author }, publisher: { '@type': 'Organization', name: 'FootballPredict', url: SITE_URL } },
+          mainEntityOfPage: url, image: [OG_IMAGE.url], author: { '@type': 'Organization', name: p.author, url: `${SITE_URL}/` }, publisher: PUBLISHER },
       ]} />
       <BlogPing slug={p.slug} />
       <div aria-hidden="true" className="ar-crumb"><br /></div>

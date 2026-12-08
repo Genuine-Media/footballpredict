@@ -161,7 +161,8 @@ export default async function HomePage({ searchParams }: Props) {
   return (
     <main className="wrap">
       <JsonLd data={[
-        { '@context': 'https://schema.org', '@type': 'Organization', name: 'FootballPredict', url: SITE_URL, logo: `${SITE_URL}/favicon.svg` },
+        { '@context': 'https://schema.org', '@type': 'WebSite', name: 'FootballPredict', alternateName: 'FootballPredict.com', url: `${SITE_URL}/`, inLanguage: 'en' },
+        { '@context': 'https://schema.org', '@type': 'Organization', name: 'FootballPredict', url: `${SITE_URL}/`, logo: `${SITE_URL}/logo.png` },
         breadcrumbs([['Home', '/']]),
       ]} />
       <section className="hero" aria-label="Today's picks">
