@@ -21,6 +21,7 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('trends', 'trends');
     Route::get('results', 'results');
     Route::get('sitemap', 'sitemap');
+    Route::get('sitemap-matches', 'sitemapMatches');
     Route::get('search', 'search');
     Route::get('previews', 'previews');
     Route::get('preview', 'preview');

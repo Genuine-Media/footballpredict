@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { longDate, odds, shortDate, siteDay, SITE_URL } from '@/lib/format'
-import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
+import { breadcrumbs, JsonLd, meta, OG_IMAGE } from '@/lib/seo'
 import { covers, isLive, tipLabel } from '@/lib/tips'
 import type { Analysis, Base, Card, League, LeagueStats, StatLine, Tip } from '@/lib/types'
 import { FormBlocks, HeadToHead, LeagueTable, type H2HRow, type ResultRow, type TableRow } from '@/components/MatchSections'
@@ -139,7 +139,7 @@ export default async function MatchPage({ params }: Props) {
           eventStatus: m.state === 'pst' ? 'https://schema.org/EventPostponed' : 'https://schema.org/EventScheduled',
           homeTeam: { '@type': 'SportsTeam', name: H }, awayTeam: { '@type': 'SportsTeam', name: A },
           superEvent: { '@type': 'SportsEvent', name: `${L.country} ${L.name}` },
-          location: m.stadium ? { '@type': 'Place', name: m.stadium } : undefined, url: `${SITE_URL}${d.canonical}`,
+          location: m.stadium ? { '@type': 'Place', name: m.stadium } : undefined, url: `${SITE_URL}${d.canonical}`, image: [OG_IMAGE.url],
         },
       ]} />
       <h1 className="sr-only">{H} vs {A} Prediction – {L.name}, {longDate(day, false)}</h1>
