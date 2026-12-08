@@ -1,8 +1,6 @@
 import type { NextConfig } from 'next'
 
 const config: NextConfig = {
-  // One self-contained server (node .next/standalone/server.js) for cPanel's Node.js app.
-  output: 'standalone',
   poweredByHeader: false,
   trailingSlash: false,
   // don't write AGENTS.md into the repo
