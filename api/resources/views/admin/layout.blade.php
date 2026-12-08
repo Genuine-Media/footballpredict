@@ -13,6 +13,7 @@
       ['admin.grading', 'Grading', 'GR', 'tips', $decide ?? 0],
     ],
     'Content' => [
+      ['admin.blog', 'Blog', 'BL', 'blog', 0],
       ['admin.seo', 'SEO', 'SEO', 'content', 0],
       ['admin.contact', 'Contact links', 'WA', 'content', 0],
     ],

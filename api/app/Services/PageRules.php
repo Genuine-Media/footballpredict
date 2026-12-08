@@ -135,9 +135,8 @@ class PageRules
         return match ($page) {
             'home' => $this->homePicks($fixtures, $dates[0]),
             'today', 'tomorrow' => $main->sortBy(fn ($p) => $p->fixture->kickoff_at->timestamp)->values(),
-            'tomorrow-top', 'weekend-top', 'sure-win-predictions' => $page === 'sure-win-predictions'
-                ? $this->bestPerFixture($fixtures)
-                : $this->bestPerFixture($fixtures)->take(10)->values(),
+            'tomorrow-top', 'weekend-top' => $this->bestPerFixture($fixtures)->take(10)->values(),
+            'sure-win-predictions' => $this->sureWins($fixtures),
             'sure-six-straight-win' => self::sortRated($this->rated($main->filter(fn ($p) => self::isWin($p))))
                 ->sortByDesc('gap')->take(6)->values(),
             'two-sure-correct-score' => $this->twoCorrectScores($fixtures, $main),
@@ -151,6 +150,21 @@ class PageRules
             'sure-2-odds-single' => $this->sure2Single($fixtures),
             default => collect(),
         };
+    }
+
+    /**
+     * Sure wins (design: SureWins): one straight result per match, home win,
+     * draw or away win, at odds 1.10–1.55 (a 65% chance or more), highest
+     * chance first. The main tip when it is a straight result, else the 1X2 favourite.
+     */
+    private function sureWins(Collection $fixtures): Collection
+    {
+        return $fixtures->map(function (Fixture $f) {
+            $main = $f->predictions->firstWhere('market', 'MAIN');
+
+            return $main && in_array($main->selection, ['1', 'X', '2'], true) ? $main : $f->predictions->firstWhere('market', 'FAV');
+        })->filter(fn (?Prediction $p) => $p && $p->odds !== null && $p->odds >= 1.10 && $p->odds <= 1.55)
+            ->sortBy(fn (Prediction $p) => [$p->odds, $p->fixture->kickoff_at->timestamp])->values();
     }
 
     /** Homepage: the highest-chance 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. */

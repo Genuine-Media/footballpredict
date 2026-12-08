@@ -27,7 +27,7 @@ return [
     'footystats' => [
         'key' => env('FOOTYSTATS_KEY'),
         'base_url' => env('FOOTYSTATS_URL', 'https://api.football-data-api.com'),
-        'days_ahead' => 4,
+        'days_ahead' => 6,
     ],
 
     'api_football' => [
@@ -113,5 +113,41 @@ return [
             '/results' => 'Results', '/statistics' => 'Statistics', '/trends' => 'Trends',
             '/how-we-predict' => 'How we predict', '/responsible-gambling' => 'Responsible gambling',
         ],
+    ],
+
+    /*
+     * Booking code converter (design: Convert). Codes are converted by
+     * convertbetcodes.com's API (GET /conversion_v2), which needs an API key
+     * from them. Bookmaker keys are "bookie:cc" where the bookmaker works per
+     * country ({cc} is replaced by ng, gh or ke). Check them against the
+     * provider's GET /supported_bookies once the key is in.
+     */
+    'convert' => [
+        'url' => env('CONVERT_API_URL', 'https://convertbetcodes.com/api'),
+        'key' => env('CONVERT_API_KEY'),
+        'bookies' => [
+            'sportybet' => ['SportyBet', 'sportybet:{cc}'],
+            'bet9ja' => ['Bet9ja', 'bet9ja'],
+            '1xbet' => ['1xBet', '1xbet:{cc}'],
+            'betking' => ['BetKing', 'betking'],
+            'betway' => ['Betway', 'betway:{cc}'],
+            'msport' => ['MSport', 'msport:{cc}'],
+            '22bet' => ['22Bet', '22bet'],
+            'footballcom' => ['Football.com', 'footballcom:{cc}'],
+        ],
+        'countries' => ['ng', 'gh', 'ke'],
+    ],
+
+    /*
+     * Member sign-up codes. Email goes through Laravel mail (MAIL_* in .env).
+     * Texts go through Termii (https://termii.com): set TERMII_API_KEY, the
+     * account's base URL from the Termii dashboard and an approved sender ID.
+     * Without them, sign-up by phone says texts are not switched on yet.
+     */
+    'sms' => [
+        'termii_url' => env('TERMII_BASE_URL'),
+        'termii_key' => env('TERMII_API_KEY'),
+        'sender' => env('TERMII_SENDER', 'FootballPrd'),
+        'channel' => env('TERMII_CHANNEL', 'dnd'),
     ],
 ];

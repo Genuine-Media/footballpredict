@@ -3,7 +3,7 @@ import { SITE_URL } from './format'
 import { ALL_PAGES } from './site'
 import type { Base, League } from './types'
 
-export interface SitemapData extends Base { leagues: League[]; matches: { path: string; lastmod: string; month: string }[] }
+export interface SitemapData extends Base { leagues: League[]; matches: { path: string; lastmod: string; month: string }[]; previews?: { path: string; lastmod: string }[] }
 
 export const sitemapData = () => api<SitemapData>('sitemap', {}, 3600)
 

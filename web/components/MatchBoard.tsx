@@ -7,13 +7,21 @@ import { covers, isLive, tipLabel, tipShort } from '@/lib/tips'
 import { Chevron, Down, Sort, Up } from './Icons'
 import { timeText, useVisitorTz } from './KickTime'
 
-export type MarketKey = '1x2' | 'gg' | 'ou' | 'dc' | 'cs'
+export type MarketKey = '1x2' | 'gg' | 'ou' | 'dc' | 'corners' | 'cs'
 type Tab = 'all' | 'live' | 'up' | 'ft'
 
-const MARKETS: [MarketKey, string][] = [['1x2', '1X2'], ['gg', 'Both teams to score'], ['ou', 'Over/Under 2.5'], ['dc', 'Double chance'], ['cs', 'Correct score']]
-const MK_LABEL: Record<MarketKey, string> = { '1x2': '1X2', gg: 'Both teams to score', ou: 'Over/Under 2.5', dc: 'Double chance', cs: 'Correct score' }
+export const MARKETS: [MarketKey, string][] = [['1x2', '1X2'], ['gg', 'Both teams to score'], ['ou', 'Over/Under 2.5'], ['dc', 'Double chance'], ['corners', 'Corners'], ['cs', 'Correct score']]
+export const MK_LABEL: Record<MarketKey, string> = { '1x2': '1X2', gg: 'Both teams to score', ou: 'Over/Under 2.5', dc: 'Double chance', corners: 'Corners 9.5', cs: 'Correct score' }
 
-export interface Section { title?: string; count?: string; groups: Group[] }
+export interface Section { title?: string; count?: string; groups: Group[]; date?: string }
+
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+function dayTab(date: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  const wd = WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  return { long: `${wd} ${d} ${MO[m - 1]}`, short: wd }
+}
 
 interface View {
   heads: string[]
@@ -27,7 +35,7 @@ interface View {
 function pctOf(o?: number) { return o ? `${Math.round(100 / o)}%` : '–' }
 
 /** What the chance boxes, tip and odds show for one market (design: marketView). */
-function view(c: Card, mk: MarketKey, featured: boolean): View {
+export function view(c: Card, mk: MarketKey, featured: boolean): View {
   const o = c.odds
   if (mk === 'gg' || mk === 'ou') {
     const book = mk === 'gg' ? o.BTTS : o.OU25
@@ -49,16 +57,42 @@ function view(c: Card, mk: MarketKey, featured: boolean): View {
       odds: keys.map((k) => o.DC?.[k]), tip, tipText: tip?.selection ?? '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
     }
   }
-  if (mk === 'cs') {
-    const tip = c.tips.CS ?? null
+  if (mk === 'corners') {
+    // no engine tip for corners: the likelier side by the odds
+    const book = o.CRN95
+    const keys = ['O', 'U']
+    const side = book?.O && book?.U ? (book.O <= book.U ? 'O' : 'U') : null
+    const tip: Tip | null = side ? { market: 'CORNERS', selection: side, odds: book?.[side] ?? null, chance: book?.[side] ? Math.round(100 / (book[side] as number)) : null, result: null, checked_by: null, note: null } : null
     return {
-      heads: ['Score', 'Chance'],
-      boxes: [{ text: c.predicted_score ?? '–', on: !!tip }, { text: tip?.chance ? `${tip.chance}%` : '–', on: false }],
-      odds: [tip?.odds ?? undefined], tip, tipText: tip?.selection ?? '–', tipName: tip ? `correct score ${tip.selection}` : 'no tip',
+      heads: ['O 9.5', 'U 9.5'], boxes: keys.map((k) => ({ text: pctOf(book?.[k]), on: side === k })),
+      odds: keys.map((k) => book?.[k]), tip, tipText: side ?? '–', tipName: side === 'O' ? 'Over 9.5 corners' : side === 'U' ? 'Under 9.5 corners' : 'no tip',
     }
   }
+  if (mk === 'cs') {
+    // 1st, 2nd and 3rd likeliest scores: our score tip, then the usual scores for the favourite
+    const tip = c.tips.CS ?? null
+    const pred = c.predicted_score ?? tip?.selection ?? null
+    const p = o['1X2']
+    const fav = p?.['1'] && p?.['2'] ? (p['1'] <= Math.min(p['2'], p.X ?? 99) ? 0 : p['2'] <= Math.min(p['1'], p.X ?? 99) ? 2 : 1) : 0
+    const pool = fav === 0 ? ['1-0', '2-0', '2-1', '1-1'] : fav === 2 ? ['0-1', '0-2', '1-2', '1-1'] : ['1-1', '0-0', '2-2', '1-0']
+    const list = pred ? [pred, ...pool.filter((x) => x !== pred)].slice(0, 3) : ['–', '–', '–']
+    return {
+      heads: ['1st', '2nd', '3rd'], boxes: list.map((x, i) => ({ text: x, on: i === 0 && !!pred })),
+      odds: [tip?.odds ?? undefined], tip, tipText: pred ?? '–', tipName: pred ? `correct score ${pred}` : 'no tip',
+    }
+  }
+  // 1X2: a straight 1, X or 2 (a double-chance tip shows its likelier side)
   const keys = ['1', 'X', '2']
-  const tip = (featured ? c.pick : c.tips.MAIN) ?? null
+  const raw = (featured ? c.pick : c.tips.MAIN) ?? null
+  let tip: Tip | null = raw
+  if (raw && raw.selection.length === 2) {
+    const cov = covers(raw.selection)
+    const best = cov.reduce((b, i) => ((o['1X2']?.[keys[i]] ?? 99) < (o['1X2']?.[keys[b]] ?? 99) ? i : b), cov[0])
+    const sel = keys[best]
+    const outcome = c.score ? (c.score.home > c.score.away ? '1' : c.score.home === c.score.away ? 'X' : '2') : null
+    const price = o['1X2']?.[sel] ?? null
+    tip = { ...raw, selection: sel, odds: price, chance: price ? Math.round(100 / price) : raw.chance, result: c.state === 'ft' && outcome ? (outcome === sel ? 'won' : 'lost') : null }
+  }
   const on = tip ? covers(tip.selection) : []
   return {
     heads: keys, boxes: keys.map((k, i) => ({ text: pctOf(o['1X2']?.[k]), on: on.includes(i) })),
@@ -79,7 +113,7 @@ function dotClass(tip: Tip | null, text: string): string {
   return 'tipdot' + len + (tip?.result ? ' ' + tip.result : '')
 }
 
-function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: boolean; tz: string | undefined; mob: boolean }) {
+export function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: boolean; tz: string | undefined; mob: boolean }) {
   const [open, setOpen] = useState(false)
   const [pop, setPop] = useState(false)
   const v = view(c, mk, featured)
@@ -154,7 +188,7 @@ function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: b
   )
 }
 
-function useIsPhone() {
+export function useIsPhone() {
   const [mob, setMob] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 759px)')
@@ -172,7 +206,9 @@ export default function MatchBoard(props: {
   featured?: boolean
   markets?: boolean
   statusTabs?: boolean
-  tabsNote?: string
+  /** weekend: Both days · Sat · Sun tabs over the sections */
+  dayTabs?: boolean
+  tabsNote?: React.ReactNode
   sort?: boolean
   initialTab?: Tab
   emptyText?: string
@@ -181,6 +217,10 @@ export default function MatchBoard(props: {
   after?: React.ReactNode
   right?: React.ReactNode
   autoRefresh?: boolean
+  /** only the filters and the groups (the page draws its own columns) */
+  bare?: boolean
+  /** the sort box on the market row (league pages) */
+  inlineSort?: boolean
 }) {
   const { sections, leagues = [], featured = false } = props
   const [mk, setMk] = useState<MarketKey>('1x2')
@@ -188,6 +228,7 @@ export default function MatchBoard(props: {
   const [league, setLeague] = useState('all')
   const [sort, setSort] = useState<'time' | 'pct' | 'odds'>('time')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
+  const [wday, setWday] = useState<'both' | number>('both')
   const tz = useVisitorTz()
   const mob = useIsPhone()
   const router = useRouter()
@@ -204,7 +245,9 @@ export default function MatchBoard(props: {
   const inTab = (c: Card) => tab === 'all' || (tab === 'live' ? isLive(c) : c.state === tab)
   const leagueCounts: Record<string, number> = {}
   for (const c of all) leagueCounts[c.league.code] = (leagueCounts[c.league.code] ?? 0) + 1
-  const navLeagues = leagues.length ? leagues : Array.from(new Map(sections.flatMap((s) => s.groups.map((g) => [g.league.code, g.league] as const))).values())
+  // "Top Leagues": the leagues marked for the homepage in the admin (all of them when none are)
+  const top = leagues.filter((l) => l.featured)
+  const navLeagues = top.length ? top : leagues.length ? leagues : Array.from(new Map(sections.flatMap((s) => s.groups.map((g) => [g.league.code, g.league] as const))).values())
 
   const sortRows = (rows: Card[]) => {
     const key = (c: Card) => {
@@ -218,11 +261,12 @@ export default function MatchBoard(props: {
     return r
   }
 
-  const shown = sections.map((s, si) => ({
+  const visible = props.dayTabs && wday !== 'both' ? sections.map((s, si) => (si === wday ? { ...s, title: undefined } : { ...s, groups: [] })) : sections
+  const shown = visible.map((s, si) => ({
     ...s,
     groups: s.groups
       .filter((g) => league === 'all' || g.league.code === league)
-      .map((g) => ({ ...g, key: `${si}-${g.league.code}`, rows: sortRows(g.matches.filter(inTab)) }))
+      .map((g) => ({ ...g, key: `${si}-${g.label ?? g.league.code}`, rows: sortRows(g.matches.filter(inTab)) }))
       .filter((g) => g.rows.length > 0),
   }))
   const nothing = shown.every((s) => s.groups.length === 0)
@@ -231,7 +275,7 @@ export default function MatchBoard(props: {
     <>
       {navLeagues.map((l) => {
         const on = league === l.code
-        const n = props.featured ? leagueCounts[l.code] ?? 0 : l.count ?? leagueCounts[l.code] ?? 0
+        const n = l.count ?? leagueCounts[l.code] ?? 0
         return (
           <button key={l.code} type="button" className="lrow" aria-pressed={on} onClick={() => setLeague(on ? 'all' : l.code)}>
             <span className="code-badge" aria-hidden>{l.code}</span><span className="nm">{l.name}</span><span className="ct">{n}</span>
@@ -241,32 +285,8 @@ export default function MatchBoard(props: {
     </>
   )
 
-  return (
-    <>
-      {(props.top || props.markets || props.statusTabs || props.sort || navLeagues.length > 0) && (
-        <div className="filters">
-          {props.top}
-          {props.markets && (
-            <div className="chips" role="group" aria-label="Market">
-              {MARKETS.map(([k, label]) => (
-                <button key={k} type="button" className="mchip" aria-pressed={mk === k} onClick={() => setMk(k)}>{label}</button>
-              ))}
-            </div>
-          )}
-          {(props.statusTabs || props.sort || props.tabsNote) && (
-            <div className="filter-row">
-              {props.tabsNote && <p style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--s14)', fontWeight: 600, color: 'var(--body)' }}>{props.tabsNote}</p>}
-              {props.statusTabs && (
-                <div className="chips" role="group" aria-label="Match status">
-                  {([['all', 'All'], ['live', 'Live'], ['up', 'Upcoming'], ['ft', 'Finished']] as [Tab, string][]).map(([k, label]) => (
-                    <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                      {k === 'live' && <span className="livedot" aria-hidden />}{label}<span className="n">{counts[k]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {props.sort && (
-                <label className="sortbox">
+  const sortBox = (
+    <label className="sortbox">
                   <Sort />
                   <span className="desk-only">Sort by</span>
                   <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort matches by">
@@ -276,29 +296,10 @@ export default function MatchBoard(props: {
                   </select>
                   <Chevron size={14} className="chev" />
                 </label>
-              )}
-            </div>
-          )}
-          {navLeagues.length > 1 && (
-            <div className="chips lchips" role="group" aria-label="League">
-              {navLeagues.map((l) => (
-                <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
-                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{props.featured ? leagueCounts[l.code] ?? 0 : l.count ?? leagueCounts[l.code] ?? 0}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      <div className="cols">
-        {navLeagues.length > 1 && (
-          <aside className="col-left leagues-aside" aria-label="Leagues">
-            <div className="kicker">Top Leagues</div>
-            {leagueList}
-            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
-          </aside>
-        )}
-        <div className="col-main board">
+  )
+
+  const main = (
+        <div className={props.bare ? 'board-bare' : 'col-main board'}>
           {props.heading}
           {shown.map((s, si) => (
             <div key={si} style={{ display: 'contents' }}>
@@ -309,8 +310,8 @@ export default function MatchBoard(props: {
                   <section key={g.key} className="lg">
                     <h2>
                       <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [g.key]: open })}>
-                        <span className="code-badge" aria-hidden>{g.league.code}</span>
-                        <span className="t">{g.league.country} - {g.league.name}</span>
+                        <span className="code-badge" aria-hidden>{g.badge ?? g.league.code}</span>
+                        <span className="t">{g.label ?? `${g.league.country} - ${g.league.name}`}</span>
                         <span className="n">{g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}</span>
                         <Chevron />
                       </button>
@@ -341,8 +342,69 @@ export default function MatchBoard(props: {
           )}
           {props.after}
         </div>
+  )
+
+  return (
+    <>
+      {(props.top || props.markets || props.statusTabs || props.sort || navLeagues.length > 0) && (
+        <div className="filters">
+          {props.top}
+          {props.markets && (
+            <div className={props.inlineSort ? 'filter-row' : undefined} style={{ display: props.inlineSort ? 'flex' : 'contents' }}>
+              <div className="chips" role="group" aria-label="Market">
+                {MARKETS.map(([k, label]) => (
+                  <button key={k} type="button" className="mchip" aria-pressed={mk === k} onClick={() => setMk(k)}>{label}</button>
+                ))}
+              </div>
+              {props.inlineSort && props.sort && sortBox}
+            </div>
+          )}
+          {(props.statusTabs || props.dayTabs || (props.sort && !props.inlineSort) || props.tabsNote) && (
+            <div className="filter-row">
+              {props.dayTabs && (
+                <div className="chips" role="group" aria-label="Day">
+                  {([['both', mob ? 'All' : 'Both days', all.length] as const, ...sections.map((x, i) => [i, x.date ? (mob ? dayTab(x.date).short : dayTab(x.date).long) : String(i + 1), x.groups.reduce((n, g) => n + g.matches.length, 0)] as const)]).map(([k, label, n]) => (
+                    <button key={String(k)} type="button" className="chip" aria-pressed={wday === k} onClick={() => { setWday(k); setClosed({}) }}>
+                      {label}<span className="n">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {props.tabsNote && <p style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--s14)', fontWeight: 600, color: 'var(--body)' }}>{props.tabsNote}</p>}
+              {props.statusTabs && (
+                <div className="chips" role="group" aria-label="Match status">
+                  {([['all', 'All'], ['live', 'Live'], ['up', 'Upcoming'], ['ft', 'Finished']] as [Tab, string][]).map(([k, label]) => (
+                    <button key={k} type="button" className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                      {k === 'live' && <span className="livedot" aria-hidden />}{label}<span className="n">{counts[k]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {props.sort && !props.inlineSort && sortBox}
+            </div>
+          )}
+          {navLeagues.length > 1 && (
+            <div className="chips lchips" role="group" aria-label="League">
+              {navLeagues.map((l) => (
+                <button key={l.code} type="button" className="chip" aria-pressed={league === l.code} onClick={() => setLeague(league === l.code ? 'all' : l.code)}>
+                  <span className="code-badge sm" aria-hidden>{l.code}</span>{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {props.bare ? main : <div className="cols">
+        {navLeagues.length > 1 && (
+          <aside className="col-left leagues-aside" aria-label="Leagues">
+            <div className="kicker">Top Leagues</div>
+            {leagueList}
+            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
+          </aside>
+        )}
+        {main}
         {props.right && <aside className="col-right">{props.right}</aside>}
-      </div>
+      </div>}
     </>
   )
 }

@@ -99,8 +99,8 @@ class SiteController extends Controller
         $date = $this->date($r);
         $today = PageRules::today();
         $days = [];
-        // Today and the next four days (other dates through the date picker).
-        for ($i = 0; $i <= 4; $i++) {
+        // The design's day list: six days back, today and six days ahead (other dates through "Other").
+        for ($i = -6; $i <= 6; $i++) {
             $d = $today->copy()->addDays($i);
             $days[] = ['date' => $d->toDateString(), 'weekday' => $d->format('D'), 'day' => $d->format('j M'), 'is_today' => $i === 0];
         }
@@ -128,6 +128,7 @@ class SiteController extends Controller
             'leaders' => ['wins' => $this->trends->leaders('wins', 3), 'over25' => $this->trends->leaders('over25', 3)],
             'leagues' => $this->rules->leagueNav(),
             'stats' => ResultsService::stats('home'),
+            'articles' => app(\App\Services\PreviewService::class)->latest(4),
         ]);
     }
 
@@ -305,6 +306,14 @@ class SiteController extends Controller
         return $this->ok($data);
     }
 
+    /** /sure-2-odds and the other slips (design: Slip): one slip for yesterday, today and tomorrow. */
+    public function slipView(string $key): JsonResponse
+    {
+        abort_unless(isset(\App\Services\SlipBoardService::TYPES[$key]), 404);
+
+        return $this->ok(app(\App\Services\SlipBoardService::class)->view($key));
+    }
+
     public function slipsToday(Request $r): JsonResponse
     {
         $date = $this->date($r);
@@ -428,6 +437,7 @@ class SiteController extends Controller
             'more' => $more,
             'indexable' => $recent($fixture->home_team_id) >= $minMatches && $recent($fixture->away_team_id) >= $minMatches,
             'canonical' => $fixture->path(),
+            'page' => app(\App\Services\MatchPageService::class)->build($fixture) + ['article' => app(\App\Services\PreviewService::class)->pathFor($fixture)],
         ], 60);
     }
 
@@ -498,42 +508,14 @@ class SiteController extends Controller
             'table' => $stats->map(fn ($s) => $this->statLine($s))->values()->all(),
             'league_stats' => $this->leagueStatLine($league, $season?->id),
             'leagues' => $this->rules->leagueNav(),
+            'page' => app(\App\Services\LeaguePageService::class)->build($league, $season) + ['previews' => app(\App\Services\PreviewService::class)->forLeague($league)],
         ]);
     }
 
-    /** /statistics: every covered league compared, plus top teams. */
+    /** /statistics (design: Stats): trend lists with each team's next match, top trends, league trends. */
     public function statistics(): JsonResponse
     {
-        $leagues = League::where('is_active', true)->orderBy('sort_order')->get();
-        $rows = $leagues->map(function (League $l) {
-            $season = $l->currentSeason();
-
-            return $l->summary() + ['stats' => $this->leagueStatLine($l, $season?->id)];
-        })->filter(fn ($l) => $l['stats'] && $l['stats']['matches'] > 0)->values();
-
-        $teams = TeamStat::with(['team', 'season.league'])->whereHas('season', fn ($q) => $q->where('is_current', true))
-            ->where('played', '>=', 5)->get();
-        $top = fn (string $field, int $n = 10) => $teams->sortByDesc($field)->take($n)
-            ->map(fn ($s) => ['team' => $s->team->summary(), 'league' => $s->season->league->summary(), 'value' => $s->{$field}, 'played' => $s->played, 'form' => $s->form])->values()->all();
-
-        return $this->ok([
-            'leagues' => $rows->all(),
-            'top' => [
-                'over25' => $top('over25_pct'),
-                'btts' => $top('btts_pct'),
-                'clean_sheets' => $top('clean_sheet_pct'),
-                'form' => $top('ppg_last6'),
-                'goals' => $top('goals_for_avg'),
-            ],
-            'streaks' => [
-                'wins' => $this->trends->leaders('wins', 8),
-                'unbeaten' => $this->trends->leaders('unbeaten', 8),
-                'over25' => $this->trends->leaders('over25', 8),
-                'btts' => $this->trends->leaders('btts', 8),
-                'clean_sheets' => $this->trends->leaders('clean_sheets', 8),
-                'losses' => $this->trends->leaders('losses', 8),
-            ],
-        ], 600);
+        return $this->ok(app(\App\Services\StreaksService::class)->statsPage(), 600);
     }
 
     public function leagueStatistics(Request $r): JsonResponse
@@ -550,12 +532,10 @@ class SiteController extends Controller
         ], 600);
     }
 
+    /** /trends (design: Trends): each match's stand-out trends, today to three days ahead. */
     public function trends(Request $r): JsonResponse
     {
-        $today = PageRules::today();
-        $dates = [$today->toDateString(), $today->copy()->addDay()->toDateString()];
-
-        return $this->ok(['dates' => $dates, 'trends' => $this->trends->forDates($dates, 80)], 300);
+        return $this->ok(app(\App\Services\StreaksService::class)->trendsPage(3), 300);
     }
 
     /** Results: one day's page picks, won or lost, and every page's hit rate. */
@@ -584,7 +564,88 @@ class SiteController extends Controller
         $slipRecords = collect(SlipService::NAMES)->map(fn ($name, $type) => ['type' => $type, 'name' => $name, 'page' => $this->pageForType($type), 'record' => $this->record($type)])
             ->filter(fn ($r) => count($r['record']))->values()->all();
 
-        return $this->ok(['date' => $date, 'pages' => $pages, 'stats' => $stats, 'markets' => $markets, 'slip_records' => $slipRecords], 300);
+        return $this->ok(['date' => $date, 'pages' => $pages, 'stats' => $stats, 'markets' => $markets, 'slip_records' => $slipRecords,
+            'feed' => $this->resultsFeed($date), 'slips' => app(\App\Services\SlipBoardService::class)->records()], 300);
+    }
+
+    /**
+     * The Results page (design: Results): finished matches with a tip on the
+     * asked day and the six days before it, newest day first, by league.
+     */
+    private function resultsFeed(string $date): array
+    {
+        $dates = [];
+        for ($i = 0; $i < 7; $i++) {
+            $dates[] = \Carbon\Carbon::parse($date)->subDays($i)->toDateString();
+        }
+        $fixtures = $this->rules->fixturesOn($dates)
+            ->filter(fn (Fixture $f) => $f->status === 'finished' && $f->ft_home !== null && $f->predictions->firstWhere('market', 'MAIN'));
+        $byDay = $fixtures->groupBy(fn (Fixture $f) => $f->kickoff_at->copy()->tz(PageRules::tz())->toDateString());
+
+        return array_map(fn ($d) => ['date' => $d, 'groups' => P::groups($byDay->get($d, collect()))], $dates);
+    }
+
+    /** /match-previews (design: Previews): today's and tomorrow's previews by league. */
+    public function previews(): JsonResponse
+    {
+        return $this->ok(app(\App\Services\PreviewService::class)->list(), 300);
+    }
+
+    /** One match preview (design: Article). */
+    public function preview(Request $r): JsonResponse
+    {
+        $svc = app(\App\Services\PreviewService::class);
+        $f = $svc->find((string) $r->query('slug'));
+        $article = $f ? $svc->article($f) : null;
+        abort_unless($article, 404);
+
+        return $this->ok(['article' => $article], 300);
+    }
+
+    /** /blog (design: Blog). */
+    public function blog(): JsonResponse
+    {
+        return $this->ok(app(\App\Services\BlogService::class)->index(), 300);
+    }
+
+    /** One blog post. */
+    public function blogPost(Request $r): JsonResponse
+    {
+        $out = app(\App\Services\BlogService::class)->post((string) $r->query('slug'));
+        abort_unless($out, 404);
+
+        return $this->ok($out, 300);
+    }
+
+    /** A read of a post, for "Most read this week". */
+    public function blogView(Request $r): JsonResponse
+    {
+        app(\App\Services\BlogService::class)->view((string) $r->input('slug'));
+
+        return response()->json(['ok' => true])->header('Cache-Control', 'no-store');
+    }
+
+    /** Booking code converter (design: Convert). */
+    public function convert(Request $r): JsonResponse
+    {
+        $books = array_keys(config('footballpredict.convert.bookies'));
+        $v = $r->validate([
+            'from' => ['required', 'in:'.implode(',', $books)],
+            'to' => ['required', 'in:'.implode(',', $books), 'different:from'],
+            'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
+            'country' => ['required', 'in:'.implode(',', config('footballpredict.convert.countries'))],
+        ], [
+            'code.required' => 'Enter a booking code to convert.',
+            'code.regex' => 'A booking code has only letters and numbers.',
+            'to.different' => 'Pick two different bookmakers.',
+        ]);
+        try {
+            $out = app(\App\Services\ConvertService::class)->convert($v['from'], $v['to'], $v['code'], $v['country']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($out)->header('Cache-Control', 'no-store');
     }
 
     public function sitemap(): JsonResponse
@@ -601,9 +662,16 @@ class SiteController extends Controller
             ->map(fn ($f) => ['path' => $f->path(), 'lastmod' => $f->updated_at->toIso8601ZuluString(), 'month' => $f->kickoff_at->format('Y-m')])
             ->values()->all();
 
+        // match previews: the last 60 days and the next two, in the leagues we write them for
+        $previews = Fixture::whereHas('league', fn ($q) => $q->where('is_active', true)->where('has_previews', true))
+            ->whereBetween('kickoff_at', [now()->subDays(60), now()->addDays(2)])
+            ->whereHas('predictions', fn ($q) => $q->where('market', 'MAIN'))->orderByDesc('kickoff_at')->get()
+            ->map(fn ($f) => ['path' => \App\Services\PreviewService::path($f), 'lastmod' => $f->updated_at->toIso8601ZuluString()])->values()->all();
+
         return $this->ok([
             'leagues' => League::where('is_active', true)->orderBy('sort_order')->get()->map(fn ($l) => $l->summary())->all(),
             'matches' => $matches,
+            'previews' => $previews,
         ], 3600);
     }
 

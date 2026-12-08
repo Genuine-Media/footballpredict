@@ -73,7 +73,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
    cd ~/footballpredict/api
    composer install --no-dev --optimize-autoloader
    cp .env.example .env && php artisan key:generate
-   # edit .env: DB_*, FOOTYSTATS_KEY, API_FOOTBALL_KEY, WEB_REVALIDATE_SECRET
+   # edit .env: DB_*, FOOTYSTATS_KEY, API_FOOTBALL_KEY, WEB_REVALIDATE_SECRET, CONVERT_API_KEY
    php artisan migrate --force
    php artisan config:cache && php artisan route:cache
    php artisan fp:sync-leagues && php artisan fp:import --full --backfill=1 && php artisan fp:stats && php artisan fp:predict
@@ -81,6 +81,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 3. Cron Jobs → add one line (every minute):
    `* * * * * cd ~/footballpredict/api && php artisan schedule:run >> /dev/null 2>&1`
 4. Check: `https://api.footballpredict.com/api/v1/home` returns JSON.
+5. Convert Code page: booking codes are converted by convertbetcodes.com's API, which needs a paid API key from them (`CONVERT_API_KEY`). Until it is set the page says converting is not switched on yet. Bookmaker keys (e.g. `sportybet:ng`, `bet9ja`) are in `config/footballpredict.php` → `convert.bookies`; check them once against their `GET /supported_bookies`.
 
 **2b. Admin at `admin.footballpredict.com`.** Same Laravel app, its own subdomain.
 1. Create the subdomain `admin` with its document root also at `footballpredict/api/public`.

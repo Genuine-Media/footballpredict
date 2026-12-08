@@ -2,8 +2,8 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { Ball, Search } from './Icons'
-import { SITE_NAV, TIP_NAV } from '@/lib/site'
+import { Ball, Person, Search } from './Icons'
+import { AUTH_PATH, SITE_NAV, SLIP_PATHS, TIP_NAV } from '@/lib/site'
 
 interface Hit { type: string; name: string; sub: string; path: string }
 
@@ -52,9 +52,25 @@ function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?
   )
 }
 
+/** The signed-in member's initials and name, from the readable cookie set at sign-in. */
+function useMember(path: string): { initials: string; name: string } | null {
+  const [m, setM] = useState<{ initials: string; name: string } | null>(null)
+  useEffect(() => {
+    const raw = document.cookie.split('; ').find((c) => c.startsWith('fp_member='))?.slice(10)
+    if (!raw) { setM(null); return }
+    try {
+      const [initials, name] = decodeURIComponent(raw).split('|')
+      setM(initials ? { initials, name: name ?? '' } : null)
+    } catch { setM(null) }
+  }, [path])
+  return m
+}
+
 export default function Header() {
   const path = usePathname()
   const [searchOpen, setSearchOpen] = useState(false)
+  const member = useMember(path)
+  const onAccount = path === '/account' ? 'page' : undefined
   return (
     <>
       <div className="topbar"><p>Football Predictions, Tips, Statistics &amp; Odds</p></div>
@@ -66,19 +82,25 @@ export default function Header() {
           <div className="desk-only" style={{ flex: '1 1 auto', maxWidth: 420 }}><SearchBox /></div>
           <nav aria-label="Site" className="site-nav desk-only">
             {SITE_NAV.map(([label, href]) => (
-              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</Link>
+              <Link key={href} href={href} aria-current={(label === 'Predictions' && /\/predictions$|^\/npfl-predictions$|\/statistics$/.test(path) && path !== '/statistics') || (label !== 'Predictions' && (path === href || (href === '/blog' && path.startsWith('/blog/')))) ? 'page' : undefined}>{label}</Link>
             ))}
           </nav>
+          {member
+            ? <Link href="/account" className="acct desk-only" aria-current={onAccount}><span aria-hidden="true">{member.initials}</span>My account</Link>
+            : <Link href={AUTH_PATH} className="signin desk-only">Sign in</Link>}
           <button type="button" className="icon-btn phone-only phone-search" aria-label="Search teams or leagues" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={20} />
           </button>
+          {member
+            ? <Link href="/account" className="icon-btn light phone-only" aria-label="My account" aria-current={onAccount}><Person /></Link>
+            : <Link href={AUTH_PATH} className="icon-btn light phone-only" aria-label="Sign in or create an account"><Person /></Link>}
         </div>
         {searchOpen && <div className="phone-search-panel phone-only"><SearchBox autoFocus onDone={() => setSearchOpen(false)} /></div>}
       </header>
       <nav aria-label="Tip pages" className="tipnav">
         <div>
           {TIP_NAV.map(([label, href]) => (
-            <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</Link>
+            <Link key={href} href={href} aria-current={path === href || (href === '/sure-2-odds' && SLIP_PATHS.includes(path)) || (href === '/match-previews' && path.startsWith('/match-previews/')) ? 'page' : undefined}>{label}</Link>
           ))}
         </div>
       </nav>

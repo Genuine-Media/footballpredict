@@ -1,22 +1,33 @@
-// Navigation. Pages from the canvas that are not built yet (blog, match
-// previews, convert code, sign in) stay out of the menus until they go live.
+// Navigation, word for word from the design canvas (Version 2).
 
 export const TIP_NAV: [string, string][] = [
-  ["Today's Tip", '/today-predictions'],
+  ["Today’s Tip", '/today-predictions'],
   ['Tomorrow', '/tomorrow-predictions'],
   ['Weekend', '/weekend-predictions'],
   ['Sure Wins', '/sure-win-predictions-today'],
   ['Odds Betslip', '/sure-2-odds'],
-  ['Correct Score', '/correct-score-predictions'],
-  ['Booking Codes', '/booking-codes-today'],
+  ['Preview', '/match-previews'],
+  ['Convert Code', '/convert-booking-code'],
 ]
+
+/** The bet slip pages (design: Slip); the Odds Betslip link is current on each. */
+export const SLIP_PATHS = ['/sure-2-odds', '/5-sure-odds', '/sure-six-straight-win-today', '/banker-of-the-day', '/two-sure-correct-score']
 
 export const SITE_NAV: [string, string][] = [
   ['Predictions', '/today-predictions'],
   ['Statistics', '/statistics'],
-  ['Trends', '/trends'],
+  ['Blog', '/blog'],
   ['Results', '/results'],
 ]
+
+export const AUTH_PATH = '/login'
+export const ACCOUNT_PATH = '/account'
+
+/**
+ * The design keeps the page text below the matches (about, FAQ) hidden for
+ * now ("showSeo: false" in the canvas). Set to true to bring it back.
+ */
+export const SHOW_PAGE_TEXT = false
 
 /** Every tip page, for the phone "More" menu and the footer. */
 export const ALL_PAGES: [string, string][] = [
@@ -41,6 +52,9 @@ export const ALL_PAGES: [string, string][] = [
   ['Accumulator tips', '/accumulator-tips'],
   ['Banker of the day', '/banker-of-the-day'],
   ['Booking codes', '/booking-codes-today'],
+  ['Convert booking code', '/convert-booking-code'],
+  ['Match previews', '/match-previews'],
+  ['Blog', '/blog'],
   ['NPFL predictions', '/npfl-predictions'],
   ['Statistics', '/statistics'],
   ['Trends', '/trends'],

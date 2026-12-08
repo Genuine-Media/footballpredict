@@ -74,3 +74,6 @@ export function ordinal(n: number): string {
   if (s >= 11 && s <= 13) return `${n}th`
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 }
+
+/** A blog post's date: "3 Dec 2026" (Lagos). */
+export const postDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))

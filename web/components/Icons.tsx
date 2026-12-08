@@ -19,6 +19,7 @@ export const Copy = ({ size = 20 }: P) => <svg {...base(size)}><rect x="9" y="9"
 export const Check = ({ size = 20 }: P) => <svg {...base(size, 2.4)}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 export const Up = ({ size = 11 }: P) => <svg {...base(size, 3)}><path d="M12 19V5M6 11l6-6 6 6" /></svg>
 export const Down = ({ size = 11 }: P) => <svg {...base(size, 3)}><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+export const Person = ({ size = 22 }: P) => <svg {...base(size)}><path d="M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>
 export const Play = ({ size = 16 }: P) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
 export const Pause = ({ size = 16 }: P) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
 
