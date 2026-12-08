@@ -1,15 +1,8 @@
 import { api } from '@/lib/api'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { withSeo } from '@/lib/overrides'
+import { PREVIEWS_COPY as COPY } from '@/lib/content'
 import PreviewsView, { type PreviewsData } from '@/components/PreviewsView'
-
-const COPY = {
-  path: '/match-previews',
-  title: 'Match Previews Today: Top 10 Leagues, NPFL, Kenya, Uganda and Ghana',
-  description: 'A preview for every match in 14 leagues: the top 10 plus NPFL, Kenya, Uganda and Ghana, written from our data 24 hours before kick-off and checked by an analyst.',
-  h1: 'Match Previews',
-  intro: 'A preview for every match in 14 leagues: the top 10 plus NPFL, Kenya, Uganda and Ghana. Each one is written from our data 24 hours before kick-off and checked by an analyst.',
-}
 
 export async function generateMetadata() {
   return meta(COPY.title, COPY.description, COPY.path)

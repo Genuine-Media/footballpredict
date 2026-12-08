@@ -42,6 +42,41 @@ export function addDays(date: string, n: number): string {
   return dt.toISOString().slice(0, 10)
 }
 
+/** Today in Lagos, YYYY-MM-DD. */
+export function siteToday(): string {
+  return siteDay(new Date().toISOString())
+}
+
+/** Saturday and Sunday of "this weekend" for a date (as the API's PageRules::weekendDates). */
+export function weekendOf(date: string): [string, string] {
+  const wd = parts(date).wd
+  const sat = wd === 0 ? addDays(date, -1) : wd === 6 ? date : addDays(date, 6 - wd)
+  return [sat, addDays(sat, 1)]
+}
+
+/** "Saturday 5 and Sunday 6 December" (both months when they differ) */
+export function weekendLong(dates: string[]): string {
+  if (dates.length !== 2) return dates[0] ? longDate(dates[0], false) : ''
+  const [a, b] = [longDate(dates[0], false), longDate(dates[1], false)]
+  const sameMonth = dates[0].slice(0, 7) === dates[1].slice(0, 7)
+  return sameMonth ? `${a.split(' ').slice(0, 2).join(' ')} and ${b}` : `${a} and ${b}`
+}
+
+/**
+ * The {placeholders} page copy can use, for a page's date (and its weekend). Text saved in
+ * the admin can use them too: {date} → "Tuesday 8 December 2026", {short_date} → "Tue 8 Dec".
+ */
+export function dateVars(date: string = siteToday(), dates: string[] = weekendOf(date)): Record<string, string> {
+  return {
+    date: longDate(date),
+    date_nameless: longDate(date, false),
+    short_date: shortDate(date),
+    tomorrow_date: longDate(date),
+    weekend_dates: dates.length === 2 ? `${weekday(dates[0])} ${dayMonth(dates[0])} – ${weekday(dates[1])} ${dayMonth(dates[1])}` : '',
+    weekend_long: weekendLong(dates),
+  }
+}
+
 /** The site day (Lagos) of an ISO time. */
 export function siteDay(iso: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))

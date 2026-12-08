@@ -6,7 +6,8 @@ import { meta } from '@/lib/seo'
 export async function generateMetadata() {
   const d = await api<Matches>('matches', { page: 'today' })
   const c = COPY.today
-  return meta(fill(c.title, vars(d)), fill(c.description, vars(d)), c.path)
+  const v = vars(d)
+  return meta(fill(c.title, v), fill(c.description, v), c.path, { vars: v })
 }
 
 export default function Page() {

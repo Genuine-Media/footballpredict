@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Fixture;
+use App\Models\League;
+use App\Models\Prediction;
+use App\Models\Season;
+use App\Models\Team;
+use App\Services\GradingQueue;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Grading at the final whistle from API-Football, then FootyStats confirming (or correcting) it. */
+class WhistleGradingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Fixture $f;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['footballpredict.api_football.key' => 'af-key', 'footballpredict.footystats.key' => 'fs-key']);
+        $league = League::create(['code' => 'ENG', 'name' => 'Premier League', 'country' => 'England', 'country_slug' => 'england', 'league_slug' => 'premier-league', 'is_active' => true]);
+        $season = Season::create(['league_id' => $league->id, 'footystats_id' => 1625, 'label' => '2026/2027', 'is_current' => true]);
+        $h = Team::create(['footystats_id' => 1, 'name' => 'Arsenal', 'slug' => 'arsenal']);
+        $a = Team::create(['footystats_id' => 2, 'name' => 'Chelsea', 'slug' => 'chelsea']);
+        $this->f = Fixture::create(['footystats_id' => 900, 'api_football_id' => 5555, 'league_id' => $league->id, 'season_id' => $season->id,
+            'home_team_id' => $h->id, 'away_team_id' => $a->id, 'kickoff_at' => now()->subMinutes(110), 'status' => 'live',
+            'live_status' => '2H', 'live_home' => 1, 'live_away' => 0, 'slug' => 'arsenal-vs-chelsea-prediction']);
+        foreach ([['MAIN', '1'], ['OU25', 'O'], ['BTTS', 'GG']] as [$m, $sel]) {
+            Prediction::create(['fixture_id' => $this->f->id, 'market' => $m, 'selection' => $sel, 'model_version' => 'BG', 'odds' => 1.5]);
+        }
+    }
+
+    /** API-Football: the match has left the live list and ended 2-1 (half time 1-0). */
+    private function whistle(string $short = 'FT', array $goals = [2, 1], array $fulltime = [2, 1]): void
+    {
+        Http::fake([
+            '*fixtures?live=all*' => Http::response(['response' => []]),
+            '*fixtures?id=5555*' => Http::response(['response' => [[
+                'fixture' => ['id' => 5555, 'status' => ['short' => $short, 'elapsed' => 90]],
+                'goals' => ['home' => $goals[0], 'away' => $goals[1]],
+                'score' => ['halftime' => ['home' => 1, 'away' => 0], 'fulltime' => ['home' => $fulltime[0], 'away' => $fulltime[1]]],
+                'teams' => ['home' => ['id' => 42, 'name' => 'Arsenal'], 'away' => ['id' => 49, 'name' => 'Chelsea']],
+            ]]]),
+        ]);
+    }
+
+    private function footystats(array $score): void
+    {
+        Http::fake(['api.football-data-api.com/todays-matches*' => Http::response(['success' => true, 'pager' => ['current_page' => 1, 'max_page' => 1], 'data' => [[
+            'id' => 900, 'homeID' => 1, 'awayID' => 2, 'home_name' => 'Arsenal', 'away_name' => 'Chelsea', 'competition_id' => 1625,
+            'date_unix' => $this->f->kickoff_at->timestamp, 'status' => 'complete', 'homeGoalCount' => $score[0], 'awayGoalCount' => $score[1],
+        ]]])]);
+    }
+
+    private function results(): array
+    {
+        return Prediction::orderBy('market')->pluck('result', 'market')->all();
+    }
+
+    public function test_tips_are_graded_at_the_final_whistle_and_footystats_confirms(): void
+    {
+        $this->whistle();
+        $this->artisan('fp:live')->expectsOutputToContain('1 matches ended: settled 3 predictions')->assertSuccessful();
+
+        $f = $this->f->fresh();
+        $this->assertSame(['finished', 2, 1, 1, 0, 'live'], [$f->status, $f->ft_home, $f->ft_away, $f->ht_home, $f->ht_away, $f->result_source]);
+        $this->assertSame(['BTTS' => 'won', 'MAIN' => 'won', 'OU25' => 'won'], $this->results());
+
+        // a minute later nothing is graded twice
+        $this->artisan('fp:live')->doesntExpectOutputToContain('ended')->assertSuccessful();
+
+        // FootyStats agrees: confirmed, grades unchanged
+        $this->footystats([2, 1]);
+        $this->artisan('fp:settle')->assertSuccessful();
+        $this->assertSame('footystats', $this->f->fresh()->result_source);
+        $this->assertSame(['BTTS' => 'won', 'MAIN' => 'won', 'OU25' => 'won'], $this->results());
+        $this->assertFalse(GradingQueue::disagree($this->f->fresh()));
+    }
+
+    public function test_footystats_still_pending_keeps_the_whistle_result(): void
+    {
+        $this->whistle();
+        $this->artisan('fp:live')->assertSuccessful();
+        Http::fake(['api.football-data-api.com/todays-matches*' => Http::response(['success' => true, 'pager' => ['current_page' => 1, 'max_page' => 1], 'data' => [[
+            'id' => 900, 'homeID' => 1, 'awayID' => 2, 'home_name' => 'Arsenal', 'away_name' => 'Chelsea', 'competition_id' => 1625,
+            'date_unix' => $this->f->kickoff_at->timestamp, 'status' => 'incomplete', 'homeGoalCount' => 0, 'awayGoalCount' => 0,
+        ]]])]);
+        $this->artisan('fp:settle')->assertSuccessful();
+        $f = $this->f->fresh();
+        $this->assertSame(['finished', 2, 1, 'live'], [$f->status, $f->ft_home, $f->ft_away, $f->result_source]);
+        $this->assertSame('won', Prediction::firstWhere('market', 'MAIN')->result);
+    }
+
+    public function test_a_different_footystats_score_regrades_and_asks_for_a_decision(): void
+    {
+        $this->whistle();
+        $this->artisan('fp:live')->assertSuccessful();
+        $this->footystats([1, 1]);
+        $this->artisan('fp:settle')->assertSuccessful();
+
+        $f = $this->f->fresh();
+        $this->assertSame([1, 1, 'footystats'], [$f->ft_home, $f->ft_away, $f->result_source]);
+        $this->assertSame(['BTTS' => 'won', 'MAIN' => 'lost', 'OU25' => 'lost'], $this->results());
+        $this->assertTrue(GradingQueue::disagree($f));
+    }
+
+    public function test_after_extra_time_the_90_minute_score_counts(): void
+    {
+        $this->whistle('AET', [3, 1], [1, 1]);
+        $this->artisan('fp:live')->assertSuccessful();
+        $f = $this->f->fresh();
+        $this->assertSame([1, 1, 1, 1], [$f->ft_home, $f->ft_away, $f->live_home, $f->live_away]);
+        $this->assertSame('lost', Prediction::firstWhere('market', 'MAIN')->result);
+    }
+}

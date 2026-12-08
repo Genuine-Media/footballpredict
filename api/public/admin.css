@@ -251,3 +251,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .mrow > summary { grid-template-columns: 14px 70px minmax(0, 1fr); }
   .mrow .rt { grid-column: 2 / -1; }
 }
+
+/* the hidden attribute always hides (some blocks set display) */
+[hidden] { display: none !important; }
+button.link { border: 0; background: none; padding: 0; color: var(--blue); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }

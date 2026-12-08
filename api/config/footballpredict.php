@@ -111,6 +111,7 @@ return [
         ],
         'Info pages' => [
             '/results' => 'Results', '/statistics' => 'Statistics', '/trends' => 'Trends',
+            '/match-previews' => 'Match previews', '/blog' => 'Blog', '/convert-booking-code' => 'Convert booking code',
             '/how-we-predict' => 'How we predict', '/responsible-gambling' => 'Responsible gambling',
         ],
     ],

@@ -10,26 +10,33 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * In-play scores from API-Football, for display only. Grading always waits
- * for the FootyStats full-time result, as on BetGenuine.
+ * In-play scores from API-Football, and the final score at the whistle: a match
+ * that ends (FT, AET or penalties) is marked finished with its 90-minute score and
+ * graded straight away, as on BetGenuine. FootyStats' result confirms it later
+ * (FootyStatsImporter); if the two differ, Grading asks for a decision.
  */
 class LiveScoreService
 {
+    /** Matches that ended in the last run(), to grade now. */
+    public int $ended = 0;
+
     private const IN_PLAY = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE'];
 
     private const ENDED = ['FT', 'AET', 'PEN'];
 
-    /** Fixtures that could be in play now. */
+    /** Fixtures that could be in play now, plus any still shown as live from the last six hours (a missed final whistle). */
     public function candidates(): Collection
     {
         return Fixture::with(['home', 'away'])
-            ->whereIn('status', ['scheduled', 'live'])
-            ->whereBetween('kickoff_at', [now()->subMinutes(170), now()->addMinutes(5)])
+            ->where(fn ($q) => $q
+                ->where(fn ($w) => $w->whereIn('status', ['scheduled', 'live'])->whereBetween('kickoff_at', [now()->subMinutes(170), now()->addMinutes(5)]))
+                ->orWhere(fn ($w) => $w->where('status', 'live')->whereBetween('kickoff_at', [now()->subHours(6), now()])))
             ->get();
     }
 
     public function run(): int
     {
+        $this->ended = 0;
         $ours = $this->candidates();
         if ($ours->isEmpty() || ! config('footballpredict.api_football.key')) {
             return 0;
@@ -79,7 +86,7 @@ class LiveScoreService
             $elapsed !== null => $elapsed.($extra ? '+'.$extra : '')."'",
             default => null,
         };
-        $fixture->update([
+        $data = [
             'api_football_id' => $row['fixture']['id'] ?? $fixture->api_football_id,
             'status' => in_array($short, ['PST', 'CANC', 'ABD'], true) ? $fixture->status : 'live',
             'live_home' => $row['goals']['home'] ?? null,
@@ -87,7 +94,26 @@ class LiveScoreService
             'live_minute' => $minute,
             'live_status' => $short,
             'live_updated_at' => now(),
-        ]);
+        ];
+        if (in_array($short, self::ENDED, true)) {
+            // bets are settled on the 90-minute score: after extra time or penalties that is score.fulltime
+            $home = $row['score']['fulltime']['home'] ?? $row['goals']['home'] ?? null;
+            $away = $row['score']['fulltime']['away'] ?? $row['goals']['away'] ?? null;
+            $data['live_home'] = $home;
+            $data['live_away'] = $away;
+            // graded at the whistle, unless an admin decided it or FootyStats already confirmed it
+            if ($home !== null && $away !== null && $fixture->grading_status !== 'decided' && $fixture->result_source !== 'footystats') {
+                $data += ['ft_home' => (int) $home, 'ft_away' => (int) $away, 'result_source' => 'live'];
+                $data['status'] = 'finished';
+                $hh = $row['score']['halftime']['home'] ?? null;
+                $ha = $row['score']['halftime']['away'] ?? null;
+                if ($hh !== null && $ha !== null && $fixture->ht_home === null) {
+                    $data += ['ht_home' => (int) $hh, 'ht_away' => (int) $ha];
+                }
+                $this->ended += $fixture->status !== 'finished' ? 1 : 0;
+            }
+        }
+        $fixture->update($data);
     }
 
     /** Our fixture for an API-Football row: by stored id, else kick-off within 20 minutes and both team names alike. */

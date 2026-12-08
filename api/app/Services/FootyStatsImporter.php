@@ -310,9 +310,22 @@ class FootyStatsImporter
         // FootyStats has no in-play state; keep "live" from API-Football until the result arrives.
         $data['status'] = ($fixture && $fixture->status === 'live' && ! $finished && $status === 'scheduled') ? 'live' : $status;
 
+        // Graded at the whistle from API-Football ("live") and FootyStats has no result yet: keep it.
+        $fromLive = $fixture && $fixture->status === 'finished' && $fixture->result_source === 'live';
+        if ($fromLive && ! $finished) {
+            unset($data['status'], $data['ft_home'], $data['ft_away'], $data['ht_home'], $data['ht_away']);
+        }
+        if ($finished) {
+            $data['result_source'] = 'footystats';
+        }
+        // FootyStats' result differs from the one graded at the whistle: grade again from FootyStats
+        // (the next settle does it) and Grading shows both scores for a decision.
+        $regrade = $fromLive && $finished && ((int) $fixture->ft_home !== $data['ft_home'] || (int) $fixture->ft_away !== $data['ft_away']);
+
         // A result an admin decided in Grading is never overwritten by a later import.
         if ($fixture && $fixture->grading_status === 'decided') {
-            unset($data['status'], $data['ft_home'], $data['ft_away']);
+            unset($data['status'], $data['ft_home'], $data['ft_away'], $data['result_source']);
+            $regrade = false;
         }
 
         if (! $fixture) {
@@ -321,6 +334,9 @@ class FootyStatsImporter
             $fixture = Fixture::create($data);
         } else {
             $fixture->update($data);
+        }
+        if ($regrade) {
+            app(ResultsService::class)->unsettle($fixture);
         }
 
         // Pre-match odds until kick-off; a result imported for the first time keeps its closing odds.

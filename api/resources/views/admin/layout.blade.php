@@ -38,7 +38,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>@yield('title') · FootballPredict Admin CMS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="{{ asset('admin.css') }}?v=3">
+<link rel="stylesheet" href="{{ asset('admin.css') }}?v=4">
 <script>try { if (localStorage.getItem('fpSide') === 'collapsed') document.documentElement.classList.add('side-collapsed') } catch (e) {}</script>
 </head>
 <body>

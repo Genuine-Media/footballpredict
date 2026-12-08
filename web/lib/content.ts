@@ -489,6 +489,37 @@ export const HOW_WE_PREDICT = {
   ] as [string, string][],
 }
 
+/** Copy for pages outside COPY (their headings and intros can be changed in the admin too). */
+export const BLOG_COPY = {
+  path: '/blog',
+  title: 'Football Betting Blog: Guides, African Football and Slips',
+  description: 'Betting guides, African football, slip breakdowns and the thinking behind our tips.',
+  h1: 'Blog',
+  intro: 'Betting guides, African football, slip breakdowns and the thinking behind our tips.',
+}
+
+export const PREVIEWS_COPY = {
+  path: '/match-previews',
+  title: 'Match Previews Today: Top 10 Leagues, NPFL, Kenya, Uganda and Ghana',
+  description: 'A preview for every match in 14 leagues: the top 10 plus NPFL, Kenya, Uganda and Ghana, written from our data 24 hours before kick-off and checked by an analyst.',
+  h1: 'Match Previews',
+  intro: 'A preview for every match in 14 leagues: the top 10 plus NPFL, Kenya, Uganda and Ghana. Each one is written from our data 24 hours before kick-off and checked by an analyst.',
+}
+
+export const CONVERT_COPY = {
+  path: '/convert-booking-code',
+  title: 'Convert Booking Codes: 1xBet, SportyBet, Bet9ja and More',
+  description: 'Turn a booking code from one bookmaker into a code for another, for example 1xBet to SportyBet or SportyBet to Bet9ja. Free, and no account needed.',
+  h1: 'Convert Booking Codes',
+  intro: 'Turn a booking code from one bookmaker into a code for another, for example 1xBet to SportyBet or SportyBet to Bet9ja. Free, and no account needed.',
+}
+
+export const RESPONSIBLE_COPY = {
+  path: '/responsible-gambling',
+  title: 'Responsible Gambling – 18+',
+  description: 'Bet safely: set limits, spot the signs of a gambling problem, and find free, confidential help in Nigeria and online.',
+}
+
 /** Fill {placeholders}. */
 export function fill(text: string, vars: Record<string, string | number | undefined>): string {
   return text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m))

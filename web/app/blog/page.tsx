@@ -1,15 +1,8 @@
 import { api } from '@/lib/api'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { withSeo } from '@/lib/overrides'
+import { BLOG_COPY as COPY } from '@/lib/content'
 import BlogView, { type BlogData } from '@/components/BlogView'
-
-const COPY = {
-  path: '/blog',
-  title: 'Football Betting Blog: Guides, African Football and Slips',
-  description: 'Betting guides, African football, slip breakdowns and the thinking behind our tips.',
-  h1: 'Blog',
-  intro: 'Betting guides, African football, slip breakdowns and the thinking behind our tips.',
-}
 
 export async function generateMetadata() {
   return meta(COPY.title, COPY.description, COPY.path)

@@ -131,9 +131,15 @@ class ResultsService
     /** Re-grade one fixture after an admin fixes its score. */
     public function regrade(Fixture $fixture): void
     {
+        $this->unsettle($fixture);
+        $this->settle();
+    }
+
+    /** Clear one fixture's grades (and its slips') so the next settle grades it again. */
+    public function unsettle(Fixture $fixture): void
+    {
         Prediction::where('fixture_id', $fixture->id)->update(['result' => null, 'settled_at' => null]);
         Slip::whereHas('legs.prediction', fn ($q) => $q->where('fixture_id', $fixture->id))->update(['status' => 'published', 'settled_at' => null]);
-        $this->settle();
     }
 
     /** page_stats: won ÷ settled over each page's page_picks rows, for 7, 30 and 90 days. */
