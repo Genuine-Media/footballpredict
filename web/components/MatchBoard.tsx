@@ -106,7 +106,7 @@ function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: b
           <button type="button" className="tipbtn" aria-expanded={open} onClick={() => setOpen(!open)}
             aria-label={`Tip ${v.tipName}${tipOdds ? ` at odds ${tipOdds.toFixed(2)}` : ''}${v.tip?.result ? ', ' + v.tip.result : ''}${mk !== 'cs' && c.predicted_score ? ', score tip ' + c.predicted_score : ''}. ${open ? 'Hide' : 'Show'} odds`}>
             <span className={dotClass(v.tip, v.tipText)}>{v.tipText}</span>
-            {mob && mk !== 'cs' && scoreTip && <span className="pl">{scoreTip}</span>}
+            {mk !== 'cs' && scoreTip && <span className="pl">{scoreTip}</span>}
           </button>
           {!mob && <span className="cscol">{mk !== 'cs' ? scoreTip : ''}</span>}
           {!mob && (
@@ -298,7 +298,7 @@ export default function MatchBoard(props: {
             <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
           </aside>
         )}
-        <div className="col-main">
+        <div className="col-main board">
           {props.heading}
           {shown.map((s, si) => (
             <div key={si} style={{ display: 'contents' }}>

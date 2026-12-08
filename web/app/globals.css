@@ -29,7 +29,7 @@
   /* text is one step smaller on phones */
   :root {
     --s12: 11px; --s13: 12px; --s14: 13px; --s15: 14px; --s16: 14px; --s18: 16px; --s20: 18px; --s22: 19px; --s24: 21px; --s26: 22px;
-    --box-w: 38px; --score-w: 28px; --time-w: 34px; --tip-w: 36px; --row-gap: 6px; --pad-x: 12px;
+    --box-w: 32px; --score-w: 28px; --time-w: 34px; --tip-w: 36px; --row-gap: 6px; --pad-x: 12px;
   }
 }
 
@@ -80,6 +80,8 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .col-left { flex: 0 0 220px; }
 .col-main { flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .col-right { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+/* The match board needs room for team names: when it can't get 560px, the right column moves under it. */
+.col-main.board { flex-basis: 560px; container: board / inline-size; }
 @media (max-width: 1099px) { .col-left { display: none; } }
 .h1 { margin: 0; font-family: var(--head); font-size: clamp(30px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; }
 @media (max-width: 759px) { .h1 { font-size: 24px; } }
@@ -140,6 +142,7 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .cols-head .c-time { flex: 0 0 var(--time-w); }
 .cols-head .c-match { flex: 1 1 auto; min-width: 0; }
 .boxes { display: flex; gap: 4px; }
+@media (max-width: 759px) { .boxes { gap: 2px; } }
 .boxes > span { width: var(--box-w); text-align: center; white-space: nowrap; }
 .c-tip { width: var(--tip-w); text-align: center; }
 .c-cs { width: 64px; text-align: center; white-space: nowrap; }
@@ -155,13 +158,20 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .mtime.live::before { content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--live); }
 .mtime.ft { color: var(--muted); font-weight: 700; }
 .teams { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.teams span { line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a long name wraps to a second line instead of being cut */
+.teams span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 18px; font-weight: 600; overflow: hidden; hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 759px) { .teams span { font-size: var(--s14); line-height: 17px; } }
 .mrow-right { flex: 0 0 auto; display: flex; align-items: center; gap: var(--row-gap); }
 .cbox { width: var(--box-w); height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: var(--s14); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
 .cbox.on { background: color-mix(in srgb, var(--brand) 7%, #FFFFFF); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 30%, #FFFFFF); }
 .cbox.wide { font-size: var(--s13); }
 .tipbtn { flex: 0 0 auto; width: var(--tip-w); height: 44px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
-.tipbtn .pl { font-size: var(--s11); line-height: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tipbtn .pl { display: none; font-size: var(--s11); line-height: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* On a narrower board the score tip moves under the tip, which leaves the names room */
+@container board (max-width: 700px) {
+  .cscol, .cols-head .c-cs { display: none; }
+  .tipbtn .pl { display: block; }
+}
 .tipdot { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 999px; font-weight: 800; font-size: var(--s14); background: var(--ink); color: var(--brand); }
 .tipdot.l2 { font-size: var(--s11); }
 .tipdot.l3 { font-size: var(--s10); }
