@@ -11,6 +11,7 @@ import KickTime from './KickTime'
 import { dot, TopPick } from './PickRows'
 import Stake from './Stake'
 import StatsAside from './StatsAside'
+import { withSeo } from '@/lib/overrides'
 
 interface SlipPageData extends Base {
   page: string
@@ -80,7 +81,7 @@ function Record({ name, record }: { name: string; record: SlipRecord[] }) {
 export default async function SlipPage({ page, day }: { page: string; day?: string }) {
   const yesterday = day === 'yesterday'
   const d = await api<SlipPageData>(`slip-pages/${page}`, { date: yesterday ? 'yesterday' : 'today' })
-  const c = COPY[page]
+  const c = await withSeo(COPY[page], COPY[page].path)
   const built = d.slips.filter((s) => s.slip)
   const codesPage = page === 'booking-codes-today'
 

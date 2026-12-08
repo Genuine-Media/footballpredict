@@ -90,4 +90,28 @@ return [
     ],
 
     'bookmakers' => ['sportybet' => 'SportyBet', 'bet9ja' => 'Bet9ja', '1xbet' => '1xBet'],
+
+    // Site pages whose SEO text can be overridden in admin → SEO (league pages are added from the leagues table).
+    'seo_pages' => [
+        'Main pages' => [
+            '/' => 'Homepage', '/today-predictions' => 'Today predictions', '/tomorrow-predictions' => 'Tomorrow predictions',
+            '/weekend-predictions' => 'Weekend predictions', '/live-predictions' => 'Live predictions',
+        ],
+        'Tip pages' => [
+            '/sure-win-predictions-today' => 'Sure win predictions', '/sure-six-straight-win-today' => 'Six straight win',
+            '/100-sure-predictions' => '100 sure predictions', '/two-sure-correct-score' => 'Two sure correct score',
+            '/correct-score-predictions' => 'Correct score', '/draw-predictions' => 'Draw predictions',
+            '/home-win-predictions' => 'Home win predictions', '/over-2-5-predictions' => 'Over 2.5 predictions',
+            '/both-teams-to-score-predictions' => 'GG predictions',
+        ],
+        'Slip pages' => [
+            '/sure-2-odds' => 'Sure 2 odds', '/4-sure-odds' => '4 sure odds', '/5-sure-odds' => '5 sure odds', '/10-sure-odds' => '10 sure odds',
+            '/big-odds' => 'Big odds', '/accumulator-tips' => 'Accumulator tips', '/banker-of-the-day' => 'Banker of the day',
+            '/booking-codes-today' => 'Booking codes',
+        ],
+        'Info pages' => [
+            '/results' => 'Results', '/statistics' => 'Statistics', '/trends' => 'Trends',
+            '/how-we-predict' => 'How we predict', '/responsible-gambling' => 'Responsible gambling',
+        ],
+    ],
 ];

@@ -7,6 +7,7 @@ import type { Base, HitStats, SlipRecord } from '@/lib/types'
 import type { Matches } from '@/components/ListPage'
 import { Prose, SubHead } from '@/components/Blocks'
 import MatchBoard from '@/components/MatchBoard'
+import { withSeo } from '@/lib/overrides'
 
 interface Results extends Base {
   date: string
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: Props) {
   const asked = dateParam((await searchParams).date)
   const r = await api<Results>('results', { date: asked }, 300)
   const day = await api<Matches>('matches', { page: 'today', date: r.date })
-  const c = COPY.results
+  const c = await withSeo(COPY.results, COPY.results.path)
   const tabs = Array.from({ length: 7 }, (_, i) => addDays(r.today, -1 - i))
   const finished = day.days.map((x) => ({ groups: x.groups.map((g) => ({ ...g, matches: g.matches.filter((m) => m.state === 'ft' || m.state === 'pst') })).filter((g) => g.matches.length) }))
   const pages = Object.entries(r.stats).filter(([k]) => PAGE_NAMES[k]).sort((a, b) => (b[1]['30']?.settled ?? 0) - (a[1]['30']?.settled ?? 0))

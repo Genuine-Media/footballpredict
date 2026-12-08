@@ -4,6 +4,7 @@ import { COPY, fill } from '@/lib/content'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import type { Base, League, LeagueStats, Leader, TeamRef } from '@/lib/types'
 import { Prose, SubHead } from '@/components/Blocks'
+import { withSeo } from '@/lib/overrides'
 
 interface TopRow { team: TeamRef; league: League; value: number; played: number; form: string | null }
 interface Stats extends Base {
@@ -14,7 +15,7 @@ interface Stats extends Base {
 
 export async function generateMetadata() {
   const d = await api<Stats>('statistics', {}, 600)
-  const c = COPY.statistics
+  const c = await withSeo(COPY.statistics, COPY.statistics.path)
   return meta(c.title, fill(c.description, { league_count: d.leagues.length }), c.path)
 }
 

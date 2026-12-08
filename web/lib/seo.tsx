@@ -1,8 +1,15 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from './format'
+import { seoFor } from './overrides'
 
-/** Title, description and canonical. Adds " | FootballPredict" except where the title already starts with the brand. */
-export function meta(title: string, description: string, path: string, opts: { index?: boolean } = {}): Metadata {
+/**
+ * Title, description and canonical. Adds " | FootballPredict" except where the title already starts with the brand.
+ * A title or description set in the admin (SEO) for this path wins.
+ */
+export async function meta(title: string, description: string, path: string, opts: { index?: boolean } = {}): Promise<Metadata> {
+  const o = await seoFor(path)
+  title = o.title ?? title
+  description = o.description ?? description
   const full = title.startsWith('FootballPredict') ? title : `${title} | FootballPredict`
   return {
     title: { absolute: full },

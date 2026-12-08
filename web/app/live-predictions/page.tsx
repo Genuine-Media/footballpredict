@@ -5,12 +5,15 @@ import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import type { Base, Group } from '@/lib/types'
 import { Prose, SubHead } from '@/components/Blocks'
 import MatchBoard from '@/components/MatchBoard'
+import { withSeo } from '@/lib/overrides'
 
-export const metadata = meta(COPY.live.title, COPY.live.description, COPY.live.path)
+export async function generateMetadata() {
+  return meta(COPY.live.title, COPY.live.description, COPY.live.path)
+}
 
 export default async function Page() {
   const d = await api<Base & { groups: Group[]; count: number }>('live', {}, 20)
-  const c = COPY.live
+  const c = await withSeo(COPY.live, COPY.live.path)
   return (
     <main className="wrap">
       <JsonLd data={breadcrumbs([['Home', '/'], [c.h1, c.path]])} />

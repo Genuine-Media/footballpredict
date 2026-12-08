@@ -7,14 +7,17 @@ import { matchName, tipLabel, tipShort } from '@/lib/tips'
 import type { Base, Trend } from '@/lib/types'
 import { EmptyState, Prose, SubHead } from '@/components/Blocks'
 import KickTime from '@/components/KickTime'
+import { withSeo } from '@/lib/overrides'
 
-export const metadata = meta(COPY.trends.title, COPY.trends.description, COPY.trends.path)
+export async function generateMetadata() {
+  return meta(COPY.trends.title, COPY.trends.description, COPY.trends.path)
+}
 
 const CATS: [string, string][] = [['form', 'Form: winning and losing runs'], ['goals', 'Goals: Over 2.5, GG and scoring runs'], ['defence', 'Defence: clean sheets']]
 
 export default async function Page() {
   const d = await api<Base & { dates: string[]; trends: Trend[] }>('trends', {}, 300)
-  const c = COPY.trends
+  const c = await withSeo(COPY.trends, COPY.trends.path)
   return (
     <main className="wrap">
       <JsonLd data={breadcrumbs([['Home', '/'], [c.h1, c.path]])} />

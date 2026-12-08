@@ -2,10 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
  * Staff account for admin.footballpredict.com. Members (later) get their own
@@ -13,7 +10,7 @@ use Illuminate\Support\Str;
  */
 class User extends Authenticatable
 {
-    public const ROLES = ['super_admin' => 'Super admin', 'editor' => 'Editor', 'analyst' => 'Analyst', 'support' => 'Support'];
+    public const ROLES = ['super_admin' => 'Super Admin', 'editor' => 'Editor', 'analyst' => 'Analyst', 'support' => 'Support'];
 
     /** Who can do what (accounts and admin spec, "Roles and permissions"). */
     public const PERMISSIONS = [
@@ -21,6 +18,7 @@ class User extends Authenticatable
         'previews' => ['label' => 'Review and publish previews', 'roles' => ['super_admin', 'editor', 'analyst']],
         'tips' => ['label' => 'Edit tips, bet slips and grading', 'roles' => ['super_admin', 'editor', 'analyst']],
         'codes' => ['label' => 'Add booking codes', 'roles' => ['super_admin', 'editor']],
+        'content' => ['label' => 'SEO and contact links', 'roles' => ['super_admin', 'editor']],
         'blog' => ['label' => 'Write blog posts', 'roles' => ['super_admin', 'editor']],
         'members' => ['label' => 'See and help members', 'roles' => ['super_admin', 'support']],
         'members_suspend' => ['label' => 'Suspend or delete members', 'roles' => ['super_admin', 'support']],
@@ -32,14 +30,23 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token', 'totp_secret', 'backup_codes'];
 
+    /** A temporary password that is easy to read out and type: four groups of four, no look-alike characters. */
+    public static function readablePassword(): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $out = '';
+        for ($i = 0; $i < 16; $i++) {
+            $out .= $alphabet[random_int(0, strlen($alphabet) - 1)].($i % 4 === 3 && $i < 15 ? '-' : '');
+        }
+
+        return $out;
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'totp_secret' => 'encrypted',
-            'totp_confirmed_at' => 'datetime',
-            'backup_codes' => 'array',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];
@@ -60,46 +67,6 @@ class User extends Authenticatable
         $parts = preg_split('/\s+/', trim($this->name));
 
         return strtoupper(substr($parts[0] ?? '', 0, 1).substr($parts[1] ?? '', 0, 1)) ?: 'AD';
-    }
-
-    public function hasTwoStep(): bool
-    {
-        return $this->totp_secret && $this->totp_confirmed_at;
-    }
-
-    /** Ten new one-time backup codes; returns them in plain text once. */
-    public function newBackupCodes(): array
-    {
-        $plain = [];
-        for ($i = 0; $i < 10; $i++) {
-            $plain[] = strtoupper(Str::random(4).'-'.Str::random(4));
-        }
-        $this->backup_codes = array_map(fn ($c) => Hash::make($c), $plain);
-        $this->save();
-
-        return $plain;
-    }
-
-    public function useBackupCode(string $code): bool
-    {
-        $code = strtoupper(trim($code));
-        foreach ($this->backup_codes ?? [] as $i => $hash) {
-            if (Hash::check($code, $hash)) {
-                $codes = $this->backup_codes;
-                unset($codes[$i]);
-                $this->backup_codes = array_values($codes);
-                $this->save();
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public function trustedDevices(): HasMany
-    {
-        return $this->hasMany(AdminTrustedDevice::class);
     }
 
     public static function isWorkEmail(string $email): bool

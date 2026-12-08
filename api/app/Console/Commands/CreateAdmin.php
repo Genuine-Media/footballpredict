@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Str;
 
 class CreateAdmin extends Command
 {
@@ -26,12 +25,12 @@ class CreateAdmin extends Command
 
             return self::FAILURE;
         }
-        $password = Str::password(16, symbols: false);
+        $password = User::readablePassword();
         $user = User::firstOrNew(['email' => $email]);
         $user->fill(['name' => $this->argument('name'), 'password' => $password, 'role' => $role, 'is_active' => true])->save();
         $this->info("{$user->name} <{$email}> is a ".User::ROLES[$role].'.');
         $this->line("Temporary password: {$password}");
-        $this->line('At the first sign-in they link an authenticator app; change the password under My account.');
+        $this->line('Sign in at the admin site and change the password under My Profile.');
 
         return self::SUCCESS;
     }

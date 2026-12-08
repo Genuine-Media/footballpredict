@@ -1,6 +1,8 @@
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 
-export const metadata = meta('Responsible Gambling – 18+', "Bet safely: set limits, spot the signs of a gambling problem, and find free, confidential help in Nigeria and online.", '/responsible-gambling')
+export async function generateMetadata() {
+  return meta('Responsible Gambling – 18+', "Bet safely: set limits, spot the signs of a gambling problem, and find free, confidential help in Nigeria and online.", '/responsible-gambling')
+}
 
 export default function Page() {
   return (

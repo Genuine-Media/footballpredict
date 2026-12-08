@@ -35,9 +35,39 @@ class SettingsController extends Controller
                 'min' => (float) Setting::get('home_odds_min', 1.10), 'max' => (float) Setting::get('home_odds_max', 1.50),
                 'rated' => (int) Setting::get('rated_min', 3),
             ],
-            'leagues' => League::orderBy('sort_order')->get(),
             'allowlist' => (string) Setting::get('admin_ip_allowlist', ''),
         ]);
+    }
+
+    public function leaguesIndex()
+    {
+        return view('admin.leagues', ['leagues' => League::orderBy('sort_order')->get()]);
+    }
+
+    /** WhatsApp and Telegram buttons on the site. */
+    public function contactIndex()
+    {
+        return view('admin.contact', [
+            'whatsapp' => (string) Setting::get('contact_whatsapp', ''),
+            'telegram' => (string) Setting::get('contact_telegram', ''),
+            'saved' => \App\Models\Setting::whereIn('key', ['contact_whatsapp', 'contact_telegram'])->max('updated_at'),
+        ]);
+    }
+
+    public function contact(Request $r)
+    {
+        $d = $r->validate([
+            'whatsapp' => ['nullable', 'string', 'max:30', 'regex:/^[\d\s+()-]*$/'],
+            'telegram' => ['nullable', 'string', 'max:120', 'regex:/^(@[A-Za-z0-9_]{4,}|https:\/\/t\.me\/\S+)?$/'],
+        ], ['whatsapp.regex' => 'Use digits only, country code first (e.g. 2348012345678).', 'telegram.regex' => 'Use a t.me link (https://t.me/…) or @name.']);
+        $wa = preg_replace('/\D+/', '', (string) ($d['whatsapp'] ?? ''));
+        $tg = trim((string) ($d['telegram'] ?? ''));
+        Setting::put('contact_whatsapp', $wa);
+        Setting::put('contact_telegram', $tg);
+        AdminActivity::log('settings.contact', 'Contact links: WhatsApp '.($wa ?: 'hidden').', Telegram '.($tg ?: 'hidden'));
+        WebCache::flush('contact');
+
+        return back()->with('toast', 'Contact links saved.');
     }
 
     public function rules(Request $r)

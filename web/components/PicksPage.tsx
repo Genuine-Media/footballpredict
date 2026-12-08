@@ -7,6 +7,7 @@ import type { Base, HitStats, Pick, Slip, SlipRecord } from '@/lib/types'
 import { EmptyState, HitBadge, Honesty, Prose, SubHead } from './Blocks'
 import { PickRows, TopPick } from './PickRows'
 import StatsAside from './StatsAside'
+import { withSeo } from '@/lib/overrides'
 
 export interface PageData extends Base {
   page: string
@@ -48,7 +49,7 @@ export async function loadPicks(key: string, day?: string) {
 export default async function PicksPage({ cfg, day }: { cfg: PicksConfig; day?: string }) {
   const tomorrow = cfg.tomorrowTab && day === 'tomorrow'
   const d = await loadPicks(cfg.key, tomorrow ? 'tomorrow' : undefined)
-  const c = COPY[cfg.key]
+  const c = await withSeo(COPY[cfg.key], COPY[cfg.key].path)
   const h1 = tomorrow ? c.h1.replace(/Today\b/, 'Tomorrow').replace('for Today', 'for Tomorrow') : c.h1
   const picks = d.picks
   const labels = cfg.labels ? picks.map(cfg.labels) : undefined

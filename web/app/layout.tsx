@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import Header from '@/components/Header'
 import { Footer, TabBar } from '@/components/Footer'
+import { api } from '@/lib/api'
 import { SITE_URL } from '@/lib/format'
+import type { Base, Contact } from '@/lib/types'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -21,7 +23,17 @@ const GA = process.env.NEXT_PUBLIC_GA_ID
 // so building the site never depends on the API being up.
 export const dynamic = 'force-dynamic'
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** WhatsApp and Telegram buttons, set in the admin (Contact links). The site still renders if the API is down. */
+async function contactLinks(): Promise<Contact> {
+  try {
+    return (await api<Base & { contact?: Contact }>('meta', {}, 300)).contact ?? { whatsapp: null, telegram: null }
+  } catch {
+    return { whatsapp: null, telegram: null }
+  }
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const contact = await contactLinks()
   return (
     <html lang="en">
       <head>
@@ -32,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Header />
         {children}
-        <Footer />
+        <Footer contact={contact} />
         <TabBar />
         {GA && (
           <>

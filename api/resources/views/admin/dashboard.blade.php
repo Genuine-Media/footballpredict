@@ -1,36 +1,42 @@
 @extends('admin.layout')
-@section('title', 'Dashboard')
+@section('title', 'Admin Overview')
+@section('desc', 'Today at a glance, what needs a person, and quick access to every module.')
 @section('content')
-<div class="grid kpis">
-  @foreach ($kpis as [$label, $value, $note])
-    <div class="card pad kpi"><span>{{ $label }}</span><b>{{ $value }}</b><small>{{ $note }}</small></div>
+<div class="stats c4">
+  @foreach ($stats as [$k, $v, $s, $href])
+    <a class="stat {{ $k === 'Needs a decision' && $v ? 'warn' : '' }}" href="{{ $href }}"><div class="k">{{ $k }}</div><div class="v">{{ $v }}</div><div class="s">{{ $s }}</div></a>
   @endforeach
 </div>
-<div class="grid two">
-  <section class="card pad" aria-labelledby="att-h">
-    <h2 id="att-h">Needs attention</h2>
+
+<div class="grid g2">
+  <section class="card">
+    <div class="card-h"><div><p class="eyebrow">Today</p><h2>Needs attention</h2></div></div>
     @forelse ($attention as $a)
-      <a class="att" href="{{ $a['href'] }}"><span><b>{{ $a['title'] }}</b><span>{{ $a['note'] }}</span></span></a>
+      <a class="attn" href="{{ $a['href'] }}"><i aria-hidden="true"></i><span><b>{{ $a['title'] }}</b><span>{{ $a['note'] }}</span></span></a>
     @empty
-      <p class="ok-line">Nothing waiting. Results are graded, slips have their codes and the data feeds are running.</p>
+      <div class="empty"><b>All clear</b>Nothing is waiting for a person right now.</div>
     @endforelse
   </section>
-  <div style="display:flex;flex-direction:column;gap:14px">
-    <section class="card pad" aria-labelledby="act-h">
-      <h2 id="act-h">Recent admin activity</h2>
-      @forelse ($activity as $a)
-        <div class="log"><span class="who">{{ $a->user_name }}</span><span class="txt">{{ $a->summary }}</span><span class="when">{{ lagos($a->created_at, 'j M H:i') }}</span></div>
-      @empty
-        <p class="ok-line">No admin actions yet.</p>
-      @endforelse
-      <p><a href="{{ route('admin.activity') }}">Full activity log</a></p>
-    </section>
-    <section class="card pad" aria-labelledby="in-h">
-      <h2 id="in-h">Recent sign-ins</h2>
-      @foreach ($logins as $l)
-        <div class="log"><span class="txt"><b>{{ $l->email }}</b><span class="sub">{{ $l->success ? 'Signed in' : 'Failed' }} · {{ $l->reason }} · {{ $l->ip }}</span></span><span class="when">{{ lagos($l->created_at, 'j M H:i') }}</span></div>
-      @endforeach
-    </section>
-  </div>
+  <section class="card">
+    <div class="card-h"><div><p class="eyebrow">Audit</p><h2>Recent activity</h2></div>@if ($me->can_('team'))<a class="btn ghost sm" href="{{ route('admin.audit') }}">Audit Logs →</a>@endif</div>
+    @forelse ($activity as $a)
+      <div class="log-row"><time>{{ lagos($a->created_at, 'j M, H:i') }}</time><span><b>{{ $a->user_name }}</b> · {{ $a->summary }}</span></div>
+    @empty
+      <div class="empty"><b>No activity yet</b>Saves, codes and grading decisions show here.</div>
+    @endforelse
+  </section>
 </div>
+
+<section class="card" style="margin-top:18px">
+  <div class="card-h"><div><p class="eyebrow">Modules</p><h2>Quick access</h2></div></div>
+  <div class="card-b">
+    <div class="modules">
+      @foreach ($modules as [$group, $label, $route, $perm])
+        @if ($me->can_($perm))
+          <a class="module" href="{{ route($route) }}"><span class="k">{{ $group }}</span><b>{{ $label }}</b><span>Open module →</span></a>
+        @endif
+      @endforeach
+    </div>
+  </div>
+</section>
 @endsection

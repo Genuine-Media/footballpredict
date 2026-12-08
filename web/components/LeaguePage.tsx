@@ -8,6 +8,7 @@ import { EmptyState, Prose } from './Blocks'
 import KickTime from './KickTime'
 import MatchBoard from './MatchBoard'
 import { dot, PickRows } from './PickRows'
+import { withSeo } from '@/lib/overrides'
 
 export interface LeagueData extends Base {
   league: League
@@ -57,7 +58,7 @@ export function leagueCopy(l: League, d?: LeagueData) {
 
 export default async function LeaguePage({ d }: { d: LeagueData }) {
   const l = d.league
-  const c = leagueCopy(l, d)
+  const c = await withSeo(leagueCopy(l, d), l.path)
   const npfl = l.code === 'NGA'
   const tableByTeam = new Map(d.table.map((t) => [t.team.id, t]))
   const sections = d.days.map((day) => ({

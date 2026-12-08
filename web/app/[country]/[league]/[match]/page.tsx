@@ -4,13 +4,13 @@ import { api } from '@/lib/api'
 import { longDate, odds, ordinal, shortDate, siteDay, SITE_URL, timeIn, words } from '@/lib/format'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { covers, isLive, matchName, tipLabel, tipShort } from '@/lib/tips'
-import type { Base, Card, League, LeagueStats, StatLine, Tip } from '@/lib/types'
+import type { Analysis, Base, Card, League, LeagueStats, StatLine, Tip } from '@/lib/types'
 import KickTime from '@/components/KickTime'
 import { dot } from '@/components/PickRows'
 
 interface FormRow { date: string; path: string; venue: 'H' | 'A'; opponent: Card['home']; score: string; result: 'W' | 'D' | 'L'; competition: string; same_competition: boolean }
 interface MatchData extends Base {
-  match: Card & { stadium: string | null; season: string | null; xg: { home: number; away: number } | null; ht: { home: number; away: number } | null; corners: { home: number; away: number } | null; labels: Record<string, string> }
+  match: Card & { stadium: string | null; season: string | null; xg: { home: number; away: number } | null; ht: { home: number; away: number } | null; corners: { home: number; away: number } | null; labels: Record<string, string>; analysis: Analysis | null }
   league: League
   form: { home: FormRow[]; away: FormRow[] }
   team_stats: { home: StatLine | null; away: StatLine | null }
@@ -129,7 +129,8 @@ export default async function MatchPage({ params }: Props) {
     preview.push(`In their last ${words(h.meetings)} meetings in our data, ${m.home.name} won ${words(h.home_wins)}, ${m.away.name} won ${words(h.away_wins)} and ${words(h.draws)} ended level.`)
   }
 
-  const jumps: [string, string][] = [['#markets', 'Tips & odds'], ['#form', 'Form'], ['#stats', 'Stats'], ['#h2h', 'Head to head'], ['#table', 'Table'], ['#preview', 'Preview'], ['#faq', 'FAQ']]
+  const an = m.analysis
+  const jumps: [string, string][] = [['#markets', 'Tips & odds'], ...(an ? [['#analysis', 'Expert analysis'] as [string, string]] : []), ['#form', 'Form'], ['#stats', 'Stats'], ['#h2h', 'Head to head'], ['#table', 'Table'], ['#preview', 'Preview'], ['#faq', 'FAQ']]
   const tableRows = d.table
 
   return (
@@ -206,6 +207,23 @@ export default async function MatchPage({ params }: Props) {
             {main?.note && <p className="note" style={{ marginTop: 12 }}><i aria-hidden>AN</i><span><b>Analyst note{main.checked_by ? ` (${main.checked_by})` : ''}:</b> {main.note}</span></p>}
             <p className="fine">Chance = 100 ÷ the bookmaker&apos;s odds. Tips lock one hour before kick-off and are graded at full time.</p>
           </section>
+
+          {an && (
+            <section id="analysis" className="card msec analysis-sec">
+              <h2>{an.headline || `Expert analysis: ${m.home.name} vs ${m.away.name}`}</h2>
+              {an.analyst && <p className="an-by">By {an.analyst}, FootballPredict analyst</p>}
+              {an.summary && <p className="an-sum">{an.summary}</p>}
+              {an.body && an.body.split(/(?:\r?\n\s*){2,}/).map((para, i) => <p key={i}>{para}</p>)}
+              {(an.key_stats || an.team_news || an.tactical || an.risk_note) && (
+                <div className="an-grid">
+                  {an.key_stats && <div className="an-box"><h3>Key stats</h3><p>{an.key_stats}</p></div>}
+                  {an.team_news && <div className="an-box"><h3>Team news</h3><p>{an.team_news}</p></div>}
+                  {an.tactical && <div className="an-box"><h3>Tactical view</h3><p>{an.tactical}</p></div>}
+                  {an.risk_note && <div className="an-box risk"><h3>Risk note</h3><p>{an.risk_note}</p></div>}
+                </div>
+              )}
+            </section>
+          )}
 
           <section id="form" className="card msec">
             <h2>Form: last six matches</h2>

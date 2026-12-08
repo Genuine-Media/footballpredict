@@ -1,43 +1,46 @@
 <?php
 
-use App\Http\Controllers\Admin\AccountController;
-use App\Http\Controllers\Admin\ActivityController;
+use App\Http\Controllers\Admin\AdminsController;
+use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GameOneTwoController;
 use App\Http\Controllers\Admin\GradingController;
+use App\Http\Controllers\Admin\HomepageController;
+use App\Http\Controllers\Admin\PredictionsController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\SeoController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SlipsController;
-use App\Http\Controllers\Admin\TeamController;
-use App\Http\Controllers\Admin\TipsController;
+use App\Http\Controllers\Admin\TipsBoardController;
 use App\Http\Middleware\AdminAuth;
 use App\Http\Middleware\AdminCan;
 use Illuminate\Support\Facades\Route;
 
 /*
-| admin.footballpredict.com — staff only. Served on ADMIN_DOMAIN (or /admin
-| locally), with its own login and its own session cookie.
+| admin.footballpredict.com — staff only, laid out like admin.betgenuine.com.
+| Served on ADMIN_DOMAIN (or /admin locally), with its own login and session cookie.
 */
 
 Route::name('admin.')->group(function () {
-    Route::controller(AuthController::class)->middleware('throttle:20,1')->group(function () {
-        Route::get('login', 'showLogin')->name('login');
-        Route::post('login', 'login');
-        Route::get('login/code', 'showCode')->name('code');
-        Route::post('login/code', 'verifyCode');
-        Route::get('setup', 'showSetup')->name('setup');
-        Route::post('setup', 'confirmSetup');
-        Route::get('invite/{token}', 'showInvite')->name('invite');
-        Route::post('invite/{token}', 'acceptInvite');
-        Route::post('logout', 'logout')->name('logout');
-    });
+    Route::get('login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::middleware(AdminAuth::class)->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
 
+        // Core
         Route::middleware(AdminCan::class.':tips')->group(function () {
-            Route::get('tips', [TipsController::class, 'index'])->name('tips');
-            Route::get('tips/{fixture}', [TipsController::class, 'edit'])->name('tips.edit');
-            Route::post('tips/{fixture}', [TipsController::class, 'update']);
+            Route::get('homepage', [HomepageController::class, 'index'])->name('homepage');
+            Route::post('homepage', [HomepageController::class, 'save']);
+
+            Route::get('predictions', [PredictionsController::class, 'index'])->name('predictions');
+            Route::get('predictions/game-1-2', [GameOneTwoController::class, 'index'])->name('game12');
+            Route::post('predictions/game-1-2/{fixture}', [GameOneTwoController::class, 'publish'])->name('game12.publish');
+            Route::get('predictions/tips-dashboard', TipsBoardController::class)->name('tipsboard');
+            Route::get('predictions/{fixture}', [PredictionsController::class, 'edit'])->whereNumber('fixture')->name('predictions.edit');
+            Route::post('predictions/{fixture}', [PredictionsController::class, 'update'])->whereNumber('fixture');
 
             Route::get('slips', [SlipsController::class, 'index'])->name('slips');
             Route::get('slips/{slip}', [SlipsController::class, 'show'])->name('slips.show');
@@ -50,26 +53,38 @@ Route::name('admin.')->group(function () {
         });
         Route::post('slips/{slip}/codes', [SlipsController::class, 'codes'])->middleware(AdminCan::class.':codes')->name('slips.codes');
 
-        Route::middleware(AdminCan::class.':team')->controller(TeamController::class)->group(function () {
-            Route::get('team', 'index')->name('team');
-            Route::post('team/invite', 'invite')->name('team.invite');
-            Route::post('team/{user}/role', 'role')->name('team.role');
-            Route::post('team/{user}/active', 'toggle')->name('team.toggle');
-            Route::post('team/{user}/reset-two-step', 'resetTwoStep')->name('team.reset');
+        // Content
+        Route::middleware(AdminCan::class.':content')->group(function () {
+            Route::get('seo', [SeoController::class, 'index'])->name('seo');
+            Route::get('seo/page', [SeoController::class, 'edit'])->name('seo.edit');
+            Route::post('seo/page', [SeoController::class, 'save']);
+            Route::get('contact-links', [SettingsController::class, 'contactIndex'])->name('contact');
+            Route::post('contact-links', [SettingsController::class, 'contact']);
         });
 
+        // Setup
         Route::middleware(AdminCan::class.':settings')->controller(SettingsController::class)->group(function () {
+            Route::get('leagues', 'leaguesIndex')->name('leagues');
+            Route::post('leagues', 'leagues');
             Route::get('settings', 'index')->name('settings');
             Route::post('settings/rules', 'rules')->name('settings.rules');
-            Route::post('settings/leagues', 'leagues')->name('settings.leagues');
-            Route::post('settings/feeds/{feed}', 'check')->name('settings.check');
+            Route::post('settings/feeds/{feed}', 'check')->whereIn('feed', ['footystats', 'apifootball'])->name('settings.check');
             Route::post('settings/security', 'security')->name('settings.security');
         });
 
-        Route::get('activity', ActivityController::class)->name('activity');
-        Route::get('account', [AccountController::class, 'show'])->name('account');
-        Route::post('account/password', [AccountController::class, 'password'])->name('account.password');
-        Route::post('account/backup-codes', [AccountController::class, 'backupCodes'])->name('account.codes');
-        Route::post('account/forget-browsers', [AccountController::class, 'forgetBrowsers'])->name('account.browsers');
+        // Administration
+        Route::get('profile', [ProfileController::class, 'show'])->name('profile');
+        Route::post('profile', [ProfileController::class, 'update']);
+        Route::post('profile/password', [ProfileController::class, 'password'])->name('profile.password');
+
+        Route::middleware(AdminCan::class.':team')->group(function () {
+            Route::get('admin-management', [AdminsController::class, 'index'])->name('admins');
+            Route::post('admin-management', [AdminsController::class, 'create']);
+            Route::post('admin-management/{user}/role', [AdminsController::class, 'role'])->name('admins.role');
+            Route::post('admin-management/{user}/access', [AdminsController::class, 'toggle'])->name('admins.toggle');
+            Route::post('admin-management/{user}/password', [AdminsController::class, 'resetPassword'])->name('admins.password');
+            Route::post('admin-management/{user}/sessions', [AdminsController::class, 'sessions'])->name('admins.sessions');
+            Route::get('audit-logs', AuditController::class)->name('audit');
+        });
     });
 });

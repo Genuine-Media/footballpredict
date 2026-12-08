@@ -76,6 +76,24 @@ export interface HitStats {
   [window: string]: { won: number; settled: number; rate: number | null }
 }
 
+/** Expert analysis of a match, written in the admin (homepage Top Match). */
+export interface Analysis {
+  analyst: string | null
+  headline: string | null
+  summary: string | null
+  body?: string | null
+  key_stats?: string | null
+  team_news?: string | null
+  tactical?: string | null
+  risk_note?: string | null
+  published_at?: string | null
+}
+
+export interface Contact {
+  whatsapp: string | null
+  telegram: string | null
+}
+
 export interface Base {
   today: string
   timezone: string
