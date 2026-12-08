@@ -77,7 +77,7 @@ function straight(m: Card, t: Tip): Tip {
 
 function pickName(m: Card, t: Tip, market: string): string {
   const h = m.home.name, a = m.away.name, s = t.selection
-  if (market === '1X2') return `${s === '1' ? `${h} to win` : s === '2' ? `${a} to win` : 'Draw'} (${s})`
+  if (market === '1X2') return `${({ '1': `${h} to win`, '2': `${a} to win`, X: 'Draw', '1X': `${h} or draw`, X2: `${a} or draw`, '12': `${h} or ${a}` } as Record<string, string>)[s] ?? s} (${s})`
   if (market === 'Double chance') return `${s === '1X' ? `${h} or draw` : s === 'X2' ? `${a} or draw` : `${h} or ${a}`} (${s})`
   if (market === 'Over/Under 2.5') return s === 'O' ? 'Over 2.5 goals' : 'Under 2.5 goals'
   if (market === 'Both teams to score') return s === 'GG' ? 'Yes (GG)' : 'No (NG)'
@@ -97,18 +97,20 @@ export default async function MatchPage({ params }: Props) {
   const day = siteDay(m.kickoff)
   const live = isLive(m)
   const done = m.state === 'ft'
-  const main = m.tips.MAIN ? straight(m, m.tips.MAIN) : undefined
+  // the main tip as given (1X2 row, result banner); its likelier straight side answers "Who will win?"
+  const tip = m.tips.MAIN
+  const main = tip ? straight(m, tip) : undefined
   const an = m.analysis
   const H = m.home.name, A = m.away.name
 
   const markets: [string, Tip | undefined][] = [
-    ['1X2', main], ['Double chance', m.tips.DC], ['Over/Under 2.5', m.tips.OU25], ['Both teams to score', m.tips.BTTS], ['Correct score', m.tips.CS],
+    ['1X2', tip], ['Double chance', m.tips.DC], ['Over/Under 2.5', m.tips.OU25], ['Both teams to score', m.tips.BTTS], ['Correct score', m.tips.CS],
   ]
   const lock = new Date(new Date(m.kickoff).getTime() - 3600_000).toISOString()
   const banner = live
     ? <>Live score updates during the match. Our tips were locked at <KickTime iso={lock} />.</>
     : done && m.score
-      ? <>Final score {m.score.home}-{m.score.away}.{main ? ` Our pick (${main.selection}) ${main.result === 'won' ? 'won' : main.result === 'lost' ? 'lost' : 'is being graded'}.` : ''}{m.grading_note ? ` ${m.grading_note}` : ''}</>
+      ? <>Final score {m.score.home}-{m.score.away}.{main ? ` Our pick (${tip?.selection}) ${tip?.result === 'won' ? 'won' : tip?.result === 'lost' ? 'lost' : 'is being graded'}.` : ''}{m.grading_note ? ` ${m.grading_note}` : ''}</>
       : m.state === 'pst' ? <>This match was postponed or abandoned. Its tips are void and leave our record.</> : null
 
   const last5 = (rows: ResultRow[]) => rows.filter((r) => r.same).slice(0, 5)
@@ -178,7 +180,7 @@ export default async function MatchPage({ params }: Props) {
             {markets.map(([name, t]) => {
               if (!t) return null
               const res = done ? t.result : null
-              const chance = t.odds ? Math.round(100 / t.odds) : t.chance
+              const chance = t.chance ?? (t.odds ? Math.round(100 / t.odds) : null)
               return (
                 <div key={name} className={'mv-mrow' + (name === '1X2' && !done ? ' main' : '')}>
                   <span className="n"><b>{name}</b><span>{pickName(m, t, name)}</span></span>

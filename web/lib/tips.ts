@@ -14,7 +14,7 @@ export function tipLabel(card: Pick0, tip: Pick0Tip): string {
     case 'MAIN:X': return 'Draw'
     case 'MAIN:1X': case 'DC:1X': return `${h} or draw`
     case 'MAIN:X2': case 'DC:X2': return `${a} or draw`
-    case 'DC:12': return 'Either team to win'
+    case 'MAIN:12': case 'DC:12': return 'Either team to win'
     case 'OU25:O': return 'Over 2.5 goals'
     case 'OU25:U': return 'Under 2.5 goals'
     case 'BTTS:GG': return 'Both teams score'

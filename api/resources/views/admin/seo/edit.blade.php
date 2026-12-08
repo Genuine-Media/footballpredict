@@ -25,9 +25,9 @@
           <label class="field" data-field="{{ $name }}">
             <span style="display:flex;align-items:center;gap:8px">{{ $text }} <span class="pill def-tag" hidden></span> <button type="button" class="link def-reset" hidden style="margin-left:auto;font-size:12px">Use the site's text</button></span>
             @if ($kind === 'input')
-              <input class="in" name="{{ $name }}" maxlength="{{ $max }}" value="{{ old($name, $seo->$name) }}" @if ($count) data-count="{{ $count }}" @endif>
+              <input class="in" name="{{ $name }}" maxlength="{{ $max }}" value="{{ old($name, $seo->$name ?: ($defaults[$name] ?? '')) }}" @if ($count) data-count="{{ $count }}" @endif>
             @else
-              <textarea class="in" name="{{ $name }}" rows="{{ $name === 'body' ? 22 : ($name === 'intro' ? 5 : 3) }}" maxlength="{{ $max }}" @if ($count) data-count="{{ $count }}" @endif>{{ old($name, $seo->$name) }}</textarea>
+              <textarea class="in" name="{{ $name }}" rows="{{ $name === 'body' ? 22 : ($name === 'intro' ? 5 : 3) }}" maxlength="{{ $max }}" @if ($count) data-count="{{ $count }}" @endif>{{ old($name, $seo->$name ?: ($defaults[$name] ?? '')) }}</textarea>
             @endif
             <small data-help="{{ $help }}">{{ $help }}</small>
           </label>
@@ -55,7 +55,7 @@
 @push('scripts')
 <script>
 (function () {
-  var site = @json(rtrim(config('footballpredict.site_url'), '/')), path = @json($path);
+  var site = @json(rtrim(config('footballpredict.site_url'), '/')), path = @json($path), pre = @json($defaults);
   var form = document.getElementById('seo-form'), status = document.getElementById('seo-status')
   var els = ['title', 'description', 'h1', 'intro', 'body'].map(function (n) { return form.querySelector('[name="' + n + '"]') })
   var tokens = {}
@@ -81,8 +81,9 @@
     update(el)
   })
 
-  fetch(site + '/api/seo-defaults?path=' + encodeURIComponent(path))
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status) })
+  // the page's own text, read by the admin server; the browser asks the site only when that failed
+  ;(pre ? Promise.resolve(pre) : fetch(site + '/api/seo-defaults?path=' + encodeURIComponent(path))
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status) }))
     .then(function (d) {
       tokens = d.tokens || {}
       var used = {}

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import type { Card, Group, League, Tip } from '@/lib/types'
+import { byCountry } from '@/lib/leagues'
 import { covers, isLive, tipLabel, tipShort } from '@/lib/tips'
 import { Chevron, Down, Sort, Up } from './Icons'
 import { timeText, useVisitorTz } from './KickTime'
@@ -82,22 +83,14 @@ export function view(c: Card, mk: MarketKey, featured: boolean): View {
       odds: [tip?.odds ?? undefined], tip, tipText: pred ?? '–', tipName: pred ? `correct score ${pred}` : 'no tip',
     }
   }
-  // 1X2: a straight 1, X or 2 (a double-chance tip shows its likelier side)
+  // 1X2: the main tip as the engine gives it (1, X, 2, or a double chance 1X, X2, 12 lighting two boxes);
+  // a homepage pick from another market (GG, Over 2.5) shows as it is
   const keys = ['1', 'X', '2']
-  const raw = (featured ? c.pick : c.tips.MAIN) ?? null
-  let tip: Tip | null = raw
-  if (raw && raw.selection.length === 2) {
-    const cov = covers(raw.selection)
-    const best = cov.reduce((b, i) => ((o['1X2']?.[keys[i]] ?? 99) < (o['1X2']?.[keys[b]] ?? 99) ? i : b), cov[0])
-    const sel = keys[best]
-    const outcome = c.score ? (c.score.home > c.score.away ? '1' : c.score.home === c.score.away ? 'X' : '2') : null
-    const price = o['1X2']?.[sel] ?? null
-    tip = { ...raw, selection: sel, odds: price, chance: price ? Math.round(100 / price) : raw.chance, result: c.state === 'ft' && outcome ? (outcome === sel ? 'won' : 'lost') : null }
-  }
-  const on = tip ? covers(tip.selection) : []
+  const tip: Tip | null = (featured ? c.pick : c.tips.MAIN) ?? null
+  const on = tip && ['MAIN', 'FAV', 'DC'].includes(tip.market) ? covers(tip.selection) : []
   return {
     heads: keys, boxes: keys.map((k, i) => ({ text: pctOf(o['1X2']?.[k]), on: on.includes(i) })),
-    odds: keys.map((k) => o['1X2']?.[k]), tip, tipText: tip?.selection ?? '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
+    odds: keys.map((k) => o['1X2']?.[k]), tip, tipText: tip ? tipShort(tip) : '–', tipName: tip ? tipLabel(c, tip) : 'no tip',
   }
 }
 
@@ -230,6 +223,7 @@ export default function MatchBoard(props: {
   const [sort, setSort] = useState<'time' | 'pct' | 'odds'>('time')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
   const [wday, setWday] = useState<'both' | number>('both')
+  const [allOpen, setAllOpen] = useState(false)
   const tz = useVisitorTz()
   const mob = useIsPhone()
   const router = useRouter()
@@ -249,6 +243,8 @@ export default function MatchBoard(props: {
   // "Top Leagues": the leagues marked for the homepage in the admin (all of them when none are)
   const top = leagues.filter((l) => l.featured)
   const navLeagues = top.length ? top : leagues.length ? leagues : Array.from(new Map(sections.flatMap((s) => s.groups.map((g) => [g.league.code, g.league] as const))).values())
+  // "All Competitions": every other league with matches coming up, by country
+  const others = leagues.filter((l) => !navLeagues.some((n) => n.code === l.code))
 
   const sortRows = (rows: Card[]) => {
     const key = (c: Card) => {
@@ -405,6 +401,7 @@ export default function MatchBoard(props: {
                   <LeagueBadge code={l.code} className="code-badge sm" />{l.name} <span className="n">{l.count ?? leagueCounts[l.code] ?? 0}</span>
                 </button>
               ))}
+              <Link href="/competitions" className="chip">All Competitions</Link>
             </div>
           )}
         </div>
@@ -414,7 +411,24 @@ export default function MatchBoard(props: {
           <aside className="col-left leagues-aside" aria-label="Leagues">
             <div className="kicker">Top Leagues</div>
             {leagueList}
-            <button type="button" className="all" onClick={() => setLeague('all')}>All Competitions</button>
+            <button type="button" className="all" aria-expanded={allOpen} aria-controls="all-comps" onClick={() => setAllOpen(!allOpen)}>
+              All Competitions<Chevron size={16} className={'chev' + (allOpen ? ' up' : '')} />
+            </button>
+            {allOpen && (
+              <div id="all-comps" className="all-comps">
+                {byCountry(others).map(([country, list]) => (
+                  <div key={country} className="ac-group">
+                    <div className="ac-country">{country}</div>
+                    {list.map((l) => (
+                      <Link key={l.code} href={l.path} className="lrow">
+                        <LeagueBadge code={l.code} /><span className="nm">{l.name}</span><span className="ct">{l.count ?? leagueCounts[l.code] ?? 0}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+                <Link href="/competitions" className="ac-more">Every competition A–Z</Link>
+              </div>
+            )}
           </aside>
         )}
         {main}

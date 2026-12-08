@@ -41,7 +41,7 @@ class DashboardController extends Controller
             $attention[] = ['title' => $pending12.' early-season '.($pending12 === 1 ? 'match needs' : 'matches need').' a tip by hand', 'note' => 'Game weeks 1–2: not enough form for the engine yet.', 'href' => route('admin.game12')];
         }
         if (! $homepage) {
-            $attention[] = ['title' => 'No homepage picks chosen for today', 'note' => 'The homepage lists every engine tip of the day; choose a Top Match, Best Bets and Top Predictions to lead it.', 'href' => route('admin.homepage')];
+            $attention[] = ['title' => 'No homepage picks chosen for today', 'note' => 'The homepage lists the day\'s 10 strongest tips at odds 1.15–1.65 (15 Friday to Sunday); choose a Top Match, Best Bets and Top Predictions to lead it.', 'href' => route('admin.homepage')];
         }
         if ($n = $grading->lateCount()) {
             $attention[] = ['title' => "{$n} ".($n === 1 ? 'match has' : 'matches have').' no full-time result yet', 'note' => 'Kicked off over three hours ago. FootyStats may be late; check Grading.', 'href' => route('admin.grading', ['filter' => 'open'])];

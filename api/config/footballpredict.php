@@ -71,8 +71,12 @@ return [
     'defaults' => [
         'lock_minutes' => 60,
         'refresh_hours' => 2,
-        'home_odds_min' => 1.10,
-        'home_odds_max' => 1.50,
+        // Homepage "Football Expert Predictions": the tips at these odds with the highest chance,
+        // 10 matches Monday to Thursday and 15 Friday to Sunday (staff Top Predictions first)
+        'home_odds_min' => 1.15,
+        'home_odds_max' => 1.65,
+        'home_count_weekday' => 10,
+        'home_count_weekend' => 15,
         'rated_min' => 3, // 3 = High, 4 = Very High
         'pick_min_odds' => 1.10,
         'banker_min_odds' => 1.20,

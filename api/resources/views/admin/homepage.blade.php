@@ -1,6 +1,6 @@
 @extends('admin.layout')
 @section('title', 'Homepage Prediction Manager')
-@section('desc', 'Choose the Top Match with its expert analysis, the Best Bets and the day\'s Top Predictions. The homepage then lists every other tip of the day, in every league we cover.')
+@section('desc', 'Choose the Top Match with its expert analysis, the Best Bets and the day\'s Top Predictions. The homepage then fills its list with the day\'s strongest tips at odds 1.15–1.65: 10 matches Monday to Thursday, 15 Friday to Sunday.')
 @section('aside')
   <form class="date-card" method="get" action="{{ route('admin.homepage') }}"><label for="hp-date">Date</label><input id="hp-date" class="in" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"></form>
 @endsection
@@ -10,8 +10,17 @@
   <div class="stat"><div class="k">Fixtures</div><div class="v">{{ $options->count() }}</div><div class="s">{{ lagos($date, 'l j F') }}</div></div>
   <div class="stat"><div class="k">Selected</div><div class="v">{{ $total }}</div><div class="s">{{ $total ? 'Live on the homepage' : 'Engine tips only' }}</div></div>
   <div class="stat"><div class="k">Best Bets</div><div class="v">{{ $best->count() }}</div><div class="s">4–5 recommended</div></div>
-  <div class="stat"><div class="k">Top Predictions</div><div class="v">{{ $list->count() }}</div><div class="s">10 on quiet days, 15–20 at weekends</div></div>
+  <div class="stat"><div class="k">Top Predictions</div><div class="v">{{ $list->count() }}</div><div class="s">The homepage lists {{ $count }} matches on {{ lagos($date, 'l') }}s</div></div>
 </div>
+
+<section class="card">
+  <div class="card-h">
+    <div><p class="eyebrow">Homepage SEO</p><h2>Search title, intro and footer article</h2>
+      <p>The homepage's search title and description, its heading and intro, and the long article at the bottom of the page.
+        @if ($seo && ! $seo->isEmpty())Changed here{{ $seo->body ? ', footer article included' : '' }}{{ $seo->updated_by ? ' — last saved by '.$seo->updated_by.', '.lagos($seo->updated_at, 'j M Y, H:i') : '' }}.@else The site's own text is in use.@endif</p></div>
+    <a class="btn primary" href="{{ route('admin.seo.edit', ['path' => '/']) }}">Edit homepage SEO &amp; footer article</a>
+  </div>
+</section>
 
 @if ($options->isEmpty())
   <section class="card"><div class="empty"><b>No fixtures on this date</b>Pick another date, or check the import in Settings.</div></section>
@@ -56,7 +65,7 @@
   </section>
 
   <section class="card">
-    <div class="card-h"><div><p class="eyebrow">Homepage list</p><h2>Today's Top Predictions</h2><p>Shown first on the homepage, in this order. Every other tip of the day follows them.</p></div><button class="btn ghost sm" type="button" data-add="pick">Add Prediction</button></div>
+    <div class="card-h"><div><p class="eyebrow">Homepage list</p><h2>Today's Top Predictions</h2><p>Shown first on the homepage, in this order. The day's strongest other tips at odds 1.15–1.65 follow them, up to {{ $count }} matches in all.</p></div><button class="btn ghost sm" type="button" data-add="pick">Add Prediction</button></div>
     <div class="card-b" data-list="pick" data-max="{{ \App\Models\HomepagePick::LIMITS['pick'] }}">
       @foreach ($list as $i => $p)@include('admin.partials.pick-row', ['name' => "pick[{$i}]", 'n' => $i + 1, 'pick' => $p, 'options' => $options, 'removable' => true])@endforeach
     </div>

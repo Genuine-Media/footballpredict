@@ -8,6 +8,8 @@ use App\Models\League;
 use App\Models\SeoPage;
 use App\Services\WebCache;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 /** Website SEO: pick a page of the site and set its search title, description, heading and intro. Empty fields keep the site's own text. */
 class SeoController extends Controller
@@ -52,7 +54,37 @@ class SeoController extends Controller
         $path = $this->path($r);
         $label = collect(self::pages())->flatMap(fn ($p) => $p)->get($path, $path);
 
-        return view('admin.seo.edit', ['path' => $path, 'label' => $label, 'seo' => SeoPage::firstOrNew(['path' => $path])]);
+        return view('admin.seo.edit', [
+            'path' => $path, 'label' => $label, 'seo' => SeoPage::firstOrNew(['path' => $path]), 'defaults' => self::siteDefaults($path),
+        ]);
+    }
+
+    /**
+     * The page's own text (title, description, heading, intro, and the homepage's
+     * footer article) as the website has it, read here so the fields open filled
+     * in even when the browser can't reach the site. Null when the site can't be read.
+     */
+    public static function siteDefaults(string $path): ?array
+    {
+        $key = 'fp:seo-defaults:'.md5($path);
+        if (is_array($hit = Cache::get($key))) {
+            return $hit;
+        }
+        try {
+            $res = Http::timeout(8)->acceptJson()
+                // the host's firewall turns away script-like callers, even the site's own
+                ->withUserAgent('Mozilla/5.0 (X11; Linux x86_64) FootballPredictAPI/1.0')
+                ->get(rtrim((string) config('footballpredict.site_url'), '/').'/api/seo-defaults', ['path' => $path]);
+            $d = $res->successful() ? $res->json() : null;
+        } catch (\Throwable) {
+            $d = null;
+        }
+        if (! is_array($d) || ! array_key_exists('title', $d)) {
+            return null;
+        }
+        Cache::put($key, $d, 600);
+
+        return $d;
     }
 
     public function save(Request $r)

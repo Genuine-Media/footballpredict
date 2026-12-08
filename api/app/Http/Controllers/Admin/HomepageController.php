@@ -48,6 +48,8 @@ class HomepageController extends Controller
             'date' => $date, 'options' => $options, 'fixtures' => $fixtures,
             'top' => $top, 'best' => $picks->get('best', collect()), 'list' => $picks->get('pick', collect()),
             'analysis' => $analysis, 'analysts' => User::where('is_active', true)->orderBy('name')->get(),
+            'seo' => \App\Models\SeoPage::where('path', '/')->first(),
+            'count' => PageRules::homeCount($date),
         ]);
     }
 

@@ -249,6 +249,9 @@ class LiveScoreService
     /** A team name as words, without "FC", "SC" and the like. */
     private static function words(string $s): Collection
     {
+        // "Under 19", "U-19" and "U19" are the same side
+        $s = preg_replace('/\bu(?:nder)?[\s\-]?(\d{2})\b/i', 'u$1', $s);
+
         return collect(preg_split('/[\s\-\.\']+/', Str::lower(Str::ascii($s))))
             ->reject(fn ($w) => in_array($w, ['fc', 'sc', 'afc', 'cf', 'ac', 'as', 'fk', 'sk', 'cd', 'ud', 'club', 'de', 'the', ''], true))
             ->values();

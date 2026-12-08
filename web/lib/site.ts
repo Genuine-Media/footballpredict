@@ -56,6 +56,7 @@ export const ALL_PAGES: [string, string][] = [
   ['Match previews', '/match-previews'],
   ['Blog', '/blog'],
   ['NPFL predictions', '/npfl-predictions'],
+  ['All competitions', '/competitions'],
   ['Statistics', '/statistics'],
   ['Trends', '/trends'],
   ['Results', '/results'],
