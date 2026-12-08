@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 import { COPY, fill } from '@/lib/content'
-import { dayMonth, longDate, shortDate, weekday } from '@/lib/format'
+import { dateVars, longDate } from '@/lib/format'
 import { breadcrumbs, JsonLd } from '@/lib/seo'
 import type { Base, Group, HitStats, League, Pick } from '@/lib/types'
 import { Prose, SubHead } from './Blocks'
@@ -25,31 +25,15 @@ export interface Matches extends Base {
 export type ListKind = 'today' | 'tomorrow' | 'weekend' | 'date'
 
 export function vars(d: Pick0) {
-  return {
-    date: longDate(d.date),
-    date_nameless: longDate(d.date, false),
-    short_date: shortDate(d.date),
-    tomorrow_date: longDate(d.date),
-    weekend_dates: d.dates.length === 2 ? `${weekday(d.dates[0])} ${dayMonth(d.dates[0])} – ${weekday(d.dates[1])} ${dayMonth(d.dates[1])}` : '',
-    weekend_long: weekendLong(d.dates),
-    match_count: d.counts.all,
-  }
+  return { ...dateVars(d.date, d.dates), match_count: d.counts.all }
 }
 type Pick0 = { date: string; dates: string[]; counts: Matches['counts'] }
-
-/** "Saturday 5 and Sunday 6 December" (both months when they differ) */
-function weekendLong(dates: string[]): string {
-  if (dates.length !== 2) return dates[0] ? longDate(dates[0], false) : ''
-  const [a, b] = [longDate(dates[0], false), longDate(dates[1], false)]
-  const sameMonth = dates[0].slice(0, 7) === dates[1].slice(0, 7)
-  return sameMonth ? `${a.split(' ').slice(0, 2).join(' ')} and ${b}` : `${a} and ${b}`
-}
 
 export default async function ListPage({ kind, date }: { kind: ListKind; date?: string }) {
   const page = kind === 'date' ? 'today' : kind
   const d = await api<Matches>('matches', { page, date })
-  const c = kind === 'date' ? COPY[kind] : await withSeo(COPY[kind], COPY[kind].path)
   const v = vars(d)
+  const c = kind === 'date' ? COPY[kind] : await withSeo(COPY[kind], COPY[kind].path, v)
   const h1 = fill(c.h1, v)
   const picker = <DatePicker value={kind === 'weekend' ? d.dates[0] : d.date} />
 

@@ -152,6 +152,8 @@ class AdminTest extends TestCase
 
     public function test_homepage_manager_publishes_staff_picks_to_the_site(): void
     {
+        // midday in Lagos, so today's 23:00 match is still today's and still ahead whenever the test runs
+        $this->travelTo(now()->tz(PageRules::tz())->setTime(12, 0));
         $analyst = $this->admin('analyst');
         $f = $this->fixture();
         $g = $this->fixture();

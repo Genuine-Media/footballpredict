@@ -3,15 +3,7 @@ import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { withSeo } from '@/lib/overrides'
 import type { SlipViewData } from '@/components/SlipView'
 import ConvertView, { type TodaySlip } from '@/components/ConvertView'
-import { CONVERT_FAQ } from '@/lib/content'
-
-const COPY = {
-  path: '/convert-booking-code',
-  title: 'Convert Booking Codes: 1xBet, SportyBet, Bet9ja and More',
-  description: 'Turn a booking code from one bookmaker into a code for another, for example 1xBet to SportyBet or SportyBet to Bet9ja. Free, and no account needed.',
-  h1: 'Convert Booking Codes',
-  intro: 'Turn a booking code from one bookmaker into a code for another, for example 1xBet to SportyBet or SportyBet to Bet9ja. Free, and no account needed.',
-}
+import { CONVERT_FAQ, CONVERT_COPY as COPY } from '@/lib/content'
 
 export async function generateMetadata() {
   return meta(COPY.title, COPY.description, COPY.path)

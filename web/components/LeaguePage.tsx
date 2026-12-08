@@ -53,9 +53,21 @@ export function leagueCopy(l: League, d?: LeagueData) {
   }
 }
 
+/** A league page's own search title, description, heading and intro (shown as the defaults in the admin's SEO page). */
+export function leagueSeo(l: League) {
+  const c = leagueCopy(l)
+  return {
+    title: c.title,
+    description: c.description,
+    h1: `${l.name} Predictions`,
+    intro: `Free ${l.name} predictions for every match this round, with our tip and its odds, the chance those odds imply, a predicted score, and Over 2.5 and GG picks.`,
+  }
+}
+
 export default async function LeaguePage({ d, tab = 'predictions' }: { d: LeagueData; tab?: LeagueTab }) {
   const l = d.league
-  const c = await withSeo({ ...leagueCopy(l, d), h1: `${l.name} Predictions`, intro: `Free ${l.name} predictions for every match this round, with our tip and its odds, the chance those odds imply, a predicted score, and Over 2.5 and GG picks.` }, l.path)
+  const own = leagueSeo(l)
+  const c = await withSeo({ ...leagueCopy(l, d), h1: own.h1, intro: own.intro }, l.path)
   const top = d.leagues.filter((x) => x.featured)
   const nav = (top.length ? top : d.leagues).slice(0, 20)
   if (!nav.some((x) => x.code === l.code)) nav.unshift(l)

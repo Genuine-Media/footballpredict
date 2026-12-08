@@ -1,7 +1,8 @@
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
+import { RESPONSIBLE_COPY as C } from '@/lib/content'
 
 export async function generateMetadata() {
-  return meta('Responsible Gambling – 18+', "Bet safely: set limits, spot the signs of a gambling problem, and find free, confidential help in Nigeria and online.", '/responsible-gambling')
+  return meta(C.title, C.description, C.path)
 }
 
 export default function Page() {

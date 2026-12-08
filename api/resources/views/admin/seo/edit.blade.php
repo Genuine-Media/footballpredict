@@ -2,21 +2,40 @@
 @section('eyebrow', 'Global SEO control')
 @section('eyebrow-class', 'blue')
 @section('title', $label)
-@section('desc'){{ $path }} · leave a field empty to keep the site's own text for it.@endsection
+@section('desc'){{ $path }} · each field shows the text the page uses now. Change what you need; a field left as the site's own text keeps following the site.@endsection
 @section('aside')
   <div style="display:flex;gap:8px"><a class="btn ghost" href="{{ route('admin.seo') }}">← All pages</a><a class="btn ghost" href="{{ rtrim(config('footballpredict.site_url'), '/').$path }}" target="_blank" rel="noopener">View page ↗</a></div>
 @endsection
 @section('content')
+@php($fields = [
+  ['title', 'Search title', 'input', 190, 60, 'About 50–60 characters. "| FootballPredict" is added unless the title starts with the brand.'],
+  ['description', 'Meta description', 'textarea', 320, 155, 'About 140–155 characters.'],
+  ['h1', 'Page heading (H1)', 'input', 190, null, 'On dated pages the date is still added after it.'],
+  ['intro', 'Intro text', 'textarea', 5000, null, 'The paragraph under the heading.'],
+])
 <div class="grid g2" style="align-items:start">
   <section class="card">
     <div class="card-h"><div><p class="eyebrow">Search result</p><h2>Page SEO</h2></div>@if ($seo->exists && ! $seo->isEmpty())<span class="pill green">Custom SEO</span>@else<span class="pill">Website default</span>@endif</div>
     <div class="card-b">
-      <form method="post" action="{{ route('admin.seo.edit') }}" class="stack">
+      <p class="muted" id="seo-status" style="margin:0 0 14px;font-size:13px">Loading the page's own text…</p>
+      <form method="post" action="{{ route('admin.seo.edit') }}" class="stack" id="seo-form">
         @csrf <input type="hidden" name="path" value="{{ $path }}">
-        <label class="field"><span>Search title</span><input class="in" name="title" maxlength="190" value="{{ old('title', $seo->title) }}" data-count="60"><small>About 50–60 characters. "| FootballPredict" is added unless the title starts with the brand.</small></label>
-        <label class="field"><span>Meta description</span><textarea class="in" name="description" rows="3" maxlength="320" data-count="155">{{ old('description', $seo->description) }}</textarea><small>About 140–155 characters.</small></label>
-        <label class="field"><span>Page heading (H1)</span><input class="in" name="h1" maxlength="190" value="{{ old('h1', $seo->h1) }}"><small>On dated pages the date is still added after it.</small></label>
-        <label class="field"><span>Intro text</span><textarea class="in" name="intro" rows="5" maxlength="5000">{{ old('intro', $seo->intro) }}</textarea><small>The paragraph under the heading.</small></label>
+        @foreach ($fields as [$name, $text, $kind, $max, $count, $help])
+          <label class="field" data-field="{{ $name }}">
+            <span style="display:flex;align-items:center;gap:8px">{{ $text }} <span class="pill def-tag" hidden></span> <button type="button" class="link def-reset" hidden style="margin-left:auto;font-size:12px">Use the site's text</button></span>
+            @if ($kind === 'input')
+              <input class="in" name="{{ $name }}" maxlength="{{ $max }}" value="{{ old($name, $seo->$name) }}" @if ($count) data-count="{{ $count }}" @endif>
+            @else
+              <textarea class="in" name="{{ $name }}" rows="{{ $name === 'intro' ? 5 : 3 }}" maxlength="{{ $max }}" @if ($count) data-count="{{ $count }}" @endif>{{ old($name, $seo->$name) }}</textarea>
+            @endif
+            <small data-help="{{ $help }}">{{ $help }}</small>
+          </label>
+        @endforeach
+        <p class="muted" id="seo-fixed" hidden style="margin:0;font-size:13px">This page's heading and intro are fixed; only its search title and description can change.</p>
+        <div class="card" id="seo-tokens" hidden style="padding:12px 14px;background:#F8FAFC">
+          <p style="margin:0 0 6px;font-size:13px;font-weight:700">Words in {braces} are filled in by the site each day</p>
+          <ul style="margin:0;padding-left:18px;font-size:13px" id="seo-token-list"></ul>
+        </div>
         <div><button class="btn primary" type="submit">Save SEO</button></div>
       </form>
     </div>
@@ -34,10 +53,69 @@
 @endsection
 @push('scripts')
 <script>
-document.querySelectorAll('[data-count]').forEach(function (el) {
-  var small = el.parentNode.querySelector('small'), base = small.textContent
-  function upd() { small.textContent = base + ' Now ' + el.value.length + '.'; var pv = document.getElementById(el.name === 'title' ? 'pv-title' : 'pv-desc'); if (pv && el.value) pv.textContent = el.name === 'title' ? (el.value.indexOf('FootballPredict') === 0 ? el.value : el.value + ' | FootballPredict') : el.value }
-  el.addEventListener('input', upd); upd()
-})
+(function () {
+  var site = @json(rtrim(config('footballpredict.site_url'), '/')), path = @json($path);
+  var form = document.getElementById('seo-form'), status = document.getElementById('seo-status')
+  var els = ['title', 'description', 'h1', 'intro'].map(function (n) { return form.querySelector('[name="' + n + '"]') })
+  var tokens = {}
+  var fill = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return tokens[k] !== undefined ? tokens[k] : m }) }
+  var same = function (el) { return el.dataset.default !== undefined && el.value.trim() === el.dataset.default.trim() }
+
+  function update(el) {
+    var field = el.closest('.field'), small = field.querySelector('small'), tag = field.querySelector('.def-tag'), reset = field.querySelector('.def-reset')
+    if (el.dataset.count) small.textContent = small.dataset.help + ' Now ' + fill(el.value).length + '.'
+    if (el.dataset.default !== undefined) {
+      tag.hidden = false
+      tag.textContent = same(el) ? "Site's own text" : 'Changed'
+      tag.className = 'pill def-tag' + (same(el) ? '' : ' green')
+      reset.hidden = same(el)
+    }
+    var v = fill(el.value.trim())
+    if (el.name === 'title' && v) document.getElementById('pv-title').textContent = v.indexOf('FootballPredict') === 0 ? v : v + ' | FootballPredict'
+    if (el.name === 'description' && v) document.getElementById('pv-desc').textContent = v
+  }
+  els.forEach(function (el) {
+    el.addEventListener('input', function () { update(el) })
+    el.closest('.field').querySelector('.def-reset').addEventListener('click', function () { el.value = el.dataset.default; update(el) })
+    update(el)
+  })
+
+  fetch(site + '/api/seo-defaults?path=' + encodeURIComponent(path))
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status) })
+    .then(function (d) {
+      tokens = d.tokens || {}
+      var used = {}
+      els.forEach(function (el) {
+        var def = d[el.name]
+        if (def === null || def === undefined) {
+          // this page's heading/intro can't be changed: hide the field
+          el.value = ''
+          el.closest('.field').hidden = true
+          document.getElementById('seo-fixed').hidden = false
+          return
+        }
+        el.dataset.default = def
+        if (el.value.trim() === '') el.value = def
+        ;(def + ' ' + el.value).replace(/\{(\w+)\}/g, function (m, k) { if (tokens[k] !== undefined) used[k] = tokens[k] })
+        update(el)
+      })
+      var keys = Object.keys(used)
+      if (keys.length) {
+        document.getElementById('seo-token-list').innerHTML = keys.map(function (k) {
+          return '<li><code>{' + k + '}</code> → ' + String(used[k]).replace(/[<>&]/g, '') + ' (today)</li>'
+        }).join('')
+        document.getElementById('seo-tokens').hidden = false
+      }
+      status.textContent = "Each field shows what the page uses now. Edit any of them and save; a field you don't change keeps following the site's own text."
+    })
+    .catch(function () {
+      status.textContent = "The page's own text couldn't be loaded from the site just now. Empty fields keep the site's text."
+    })
+
+  // a field still showing the site's own text is saved empty, so it keeps following the site (and its {date})
+  form.addEventListener('submit', function () {
+    els.forEach(function (el) { if (same(el) || el.closest('.field').hidden) el.value = '' })
+  })
+})()
 </script>
 @endpush

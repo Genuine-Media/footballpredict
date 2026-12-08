@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Grading, admin side. Full-time scores come from FootyStats and are checked
- * against API-Football; a match needs a decision when the two disagree, or
- * when it is postponed or abandoned.
+ * Grading, admin side. Matches are graded at the final whistle from API-Football's
+ * 90-minute score (LiveScoreService); FootyStats' result confirms it later. A match
+ * needs a decision when the two disagree, or when it is postponed or abandoned.
  */
 class GradingQueue
 {
