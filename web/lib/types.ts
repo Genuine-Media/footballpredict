@@ -1,7 +1,7 @@
 // Shapes returned by the Laravel API (api/app/Http/Presenters/FixturePresenter.php).
 
 export type State = 'up' | 'live' | 'ht' | 'ft' | 'pst'
-export type Market = 'MAIN' | 'DC' | 'OU25' | 'BTTS' | 'CS' | 'FAV'
+export type Market = 'MAIN' | 'DC' | 'OU25' | 'BTTS' | 'CS' | 'FAV' | 'CORNERS'
 export type Result = 'won' | 'lost' | 'void' | null
 
 export interface LeagueRef {

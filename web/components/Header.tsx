@@ -2,8 +2,8 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { Ball, Search } from './Icons'
-import { SITE_NAV, TIP_NAV } from '@/lib/site'
+import { Ball, Person, Search } from './Icons'
+import { AUTH_PATH, SITE_NAV, TIP_NAV } from '@/lib/site'
 
 interface Hit { type: string; name: string; sub: string; path: string }
 
@@ -69,9 +69,11 @@ export default function Header() {
               <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</Link>
             ))}
           </nav>
+          <Link href={AUTH_PATH} className="signin desk-only">Sign in</Link>
           <button type="button" className="icon-btn phone-only phone-search" aria-label="Search teams or leagues" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={20} />
           </button>
+          <Link href={AUTH_PATH} className="icon-btn light phone-only" aria-label="Sign in or create an account"><Person /></Link>
         </div>
         {searchOpen && <div className="phone-search-panel phone-only"><SearchBox autoFocus onDone={() => setSearchOpen(false)} /></div>}
       </header>

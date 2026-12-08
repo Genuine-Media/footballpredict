@@ -14,12 +14,6 @@ export function Footer({ contact }: { contact?: Contact }) {
           <span>18+</span>
           <p><strong style={{ color: '#FFF' }}>18+ only.</strong> Betting involves risk – only stake what you can afford to lose. Need help? Read our <Link href="/responsible-gambling">responsible gambling page</Link>.</p>
         </div>
-        <div className="links">
-          <Link href="/how-we-predict">How we predict</Link>
-          <Link href="/results">Results</Link>
-          <Link href="/statistics">Statistics</Link>
-          <Link href="/responsible-gambling">Responsible gambling</Link>
-        </div>
         {(contact?.whatsapp || contact?.telegram) && (
           <div className="contact">
             {contact.whatsapp && <a className="wa" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}

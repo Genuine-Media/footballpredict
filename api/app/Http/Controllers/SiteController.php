@@ -99,8 +99,8 @@ class SiteController extends Controller
         $date = $this->date($r);
         $today = PageRules::today();
         $days = [];
-        // Today and the next four days (other dates through the date picker).
-        for ($i = 0; $i <= 4; $i++) {
+        // The design's day list: six days back, today and six days ahead (other dates through "Other").
+        for ($i = -6; $i <= 6; $i++) {
             $d = $today->copy()->addDays($i);
             $days[] = ['date' => $d->toDateString(), 'weekday' => $d->format('D'), 'day' => $d->format('j M'), 'is_today' => $i === 0];
         }

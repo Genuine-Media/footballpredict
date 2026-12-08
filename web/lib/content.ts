@@ -59,8 +59,8 @@ export const COPY: Record<string, PageCopy> = {
     path: '/tomorrow-predictions',
     title: 'Tomorrow Predictions & Sure Wins for Tomorrow',
     description: 'Football predictions for tomorrow, {tomorrow_date}: tips, odds and predicted scores for every match, plus our top sure wins for tomorrow.',
-    h1: "Tomorrow's Football Predictions",
-    intro: 'Predictions for all {match_count} matches tomorrow, with our ten strongest picks at the top.',
+    h1: 'Tomorrow Match Predictions',
+    intro: 'Every match tomorrow, {date_nameless}, with our tip and its odds, the chance those odds imply, a predicted score, and Over 2.5 and GG picks.',
     bodyTitle: "Planning tomorrow's bets",
     body: [
       "Tomorrow's predictions use each team's last six results in the same competition. They are refreshed every two hours until kick-off, so check back on the day.",
@@ -76,8 +76,8 @@ export const COPY: Record<string, PageCopy> = {
     path: '/weekend-predictions',
     title: 'Weekend Football Predictions – Saturday & Sunday',
     description: 'Football predictions for this weekend, {weekend_dates}: tips, odds and predicted scores for every Saturday and Sunday match, plus our top 10.',
-    h1: 'Weekend Football Predictions',
-    intro: 'Predictions for every match this Saturday and Sunday, with our ten strongest weekend picks at the top.',
+    h1: 'Weekend Match Predictions',
+    intro: 'Every match this weekend, {weekend_long}, with our tip and its odds, the chance those odds imply, a predicted score, and Over 2.5 and GG picks.',
     bodyTitle: 'Planning your weekend bets',
     body: [
       "The weekend brings the biggest football card of the week, so it's where most of our strongest picks come from. The Top 10 list keeps the strongest tips from both days.",

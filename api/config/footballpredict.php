@@ -27,7 +27,7 @@ return [
     'footystats' => [
         'key' => env('FOOTYSTATS_KEY'),
         'base_url' => env('FOOTYSTATS_URL', 'https://api.football-data-api.com'),
-        'days_ahead' => 4,
+        'days_ahead' => 6,
     ],
 
     'api_football' => [
