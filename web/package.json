@@ -5,7 +5,7 @@
   "description": "footballpredict.com front end (Next.js). Reads the Laravel API in ../api.",
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "node app.js",
     "lint": "tsc --noEmit"
   },
