@@ -3,6 +3,13 @@ import { notFound } from 'next/navigation'
 
 const API = (process.env.API_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '')
 
+/**
+ * The hosting server's firewall turns away requests that look like scripts
+ * (curl, node), including the site's own calls to the API on the same server,
+ * so the site introduces itself like a browser.
+ */
+export const API_HEADERS = { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) FootballPredictSite/1.0' }
+
 export class ApiError extends Error {}
 
 /**
@@ -15,7 +22,7 @@ export async function api<T>(path: string, params: Record<string, string | undef
   const url = `${API}/${path}${qs.size ? `?${qs}` : ''}`
   let res: Response
   try {
-    res = await fetch(url, { next: { revalidate, tags: ['fp'] }, headers: { Accept: 'application/json' } })
+    res = await fetch(url, { next: { revalidate, tags: ['fp'] }, headers: API_HEADERS })
   } catch (e) {
     throw new ApiError(`API unreachable: ${url}`)
   }
