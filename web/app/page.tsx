@@ -205,8 +205,8 @@ export default async function HomePage({ searchParams }: Props) {
         sections={[{ groups: d.groups }]}
         leagues={d.leagues}
         top={<DayStrip days={d.days} current={d.date} liveCount={d.live_count} />}
-        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2><p className="ov-sub">{d.staff_picks > 0 ? 'Picked by our analysts first, then the likeliest 1, X or 2 in each top-league match' : 'The likeliest 1, X or 2 in each top-league match, at odds from 1.10 to 1.50'} · {count} {count === 1 ? 'pick' : 'picks'}</p></div>}
-        emptyText={isToday ? 'No top-league match today has a 1, X or 2 priced between 1.10 and 1.50. See every match on Today Match Predictions.' : 'Pick another day or open Today Match Predictions.'}
+        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2><p className="ov-sub">{d.staff_picks > 0 ? 'Our analysts\' picks first, then every match we have a tip for' : 'Every match we have a tip for, in every league we cover'} · {count} {count === 1 ? 'tip' : 'tips'}</p></div>}
+        emptyText={isToday ? 'No tips yet for today: they appear as soon as the day\'s fixtures and odds are in. See every match on Today Match Predictions.' : 'No tips for this day yet. Tips go up about four days ahead.'}
         after={<><Link href="/today-predictions" className="cta">All Today&apos;s Tips<Arrow /></Link>{overview}</>}
         right={right}
       />

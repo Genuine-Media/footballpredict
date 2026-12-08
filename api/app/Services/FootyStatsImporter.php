@@ -38,8 +38,9 @@ class FootyStatsImporter
         $this->seedLeagues();
         $remote = $this->api->leagueList();
         $report = [];
+        $matched = [];
 
-        foreach (League::orderBy('sort_order')->get() as $league) {
+        foreach (League::whereIn('code', array_column(config('footballpredict.leagues'), 'code'))->orderBy('sort_order')->get() as $league) {
             $names = array_map([self::class, 'norm'], config('footballpredict.leagues.'.$this->configIndex($league->code).'.footystats', []));
             $hit = null;
             foreach ($remote as $r) {
@@ -56,10 +57,66 @@ class FootyStatsImporter
             }
             $current = $this->recordSeasons($league, $hit['season'] ?? []);
             $league->update(['footystats_name' => $hit['name'] ?? null]);
+            $matched[] = $hit['name'] ?? '';
             $report[] = "{$league->code}: {$hit['name']} → season ".($current?->footystats_id ?? '?').' ('.($current?->label ?? '?').')';
         }
 
+        // Every other league chosen in the FootyStats account gets tips too.
+        $added = 0;
+        $others = collect($remote)->reject(fn ($r) => in_array($r['name'] ?? '', $matched, true) || empty($r['name']))
+            ->sortBy(fn ($r) => [self::norm($r['country'] ?? ''), self::norm($r['name'])])->values();
+        foreach ($others as $i => $r) {
+            $league = League::firstWhere('footystats_name', $r['name']);
+            if (! $league) {
+                $league = $this->createLeague($r, 100 + $i);
+                $added++;
+            }
+            $current = $this->recordSeasons($league, $r['season'] ?? []);
+            $report[] = "{$league->code}: {$r['name']} → season ".($current?->footystats_id ?? '?').' ('.($current?->label ?? '?').')'.($league->wasRecentlyCreated ? ' · new' : '');
+        }
+        if ($added) {
+            $report[] = "Added {$added} more ".($added === 1 ? 'league' : 'leagues').' from your FootyStats account (tips on, not on the homepage first).';
+        }
+
         return $report;
+    }
+
+    /** A league from the FootyStats account that isn't in our config: tips on, not featured. */
+    private function createLeague(array $r, int $sort): League
+    {
+        $country = trim((string) ($r['country'] ?? '')) ?: 'International';
+        $name = trim((string) ($r['league_name'] ?? '')) ?: trim(preg_replace('/^'.preg_quote($country, '/').'\s+/i', '', $r['name']));
+        $countrySlug = Str::slug($country) ?: 'international';
+        $leagueSlug = Str::slug($name) ?: Str::slug($r['name']);
+        $base = $leagueSlug;
+        for ($n = 2; League::where('country_slug', $countrySlug)->where('league_slug', $leagueSlug)->exists(); $n++) {
+            $leagueSlug = $base.'-'.$n;
+        }
+
+        return League::create([
+            'code' => self::leagueCode($country, $name), 'name' => $name, 'long_name' => $r['name'],
+            'country' => $country, 'country_slug' => $countrySlug, 'league_slug' => $leagueSlug,
+            'footystats_name' => $r['name'], 'is_active' => true, 'is_featured' => false, 'has_previews' => false, 'sort_order' => $sort,
+        ]);
+    }
+
+    /** A short unique badge code: two letters of the country and the league's first initial (EGP, ENC…), then digits on a clash. */
+    public static function leagueCode(string $country, string $name): string
+    {
+        $c = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', Str::ascii($country)), 0, 2)) ?: 'XX';
+        $words = array_values(array_filter(preg_split('/\s+/', preg_replace('/[^A-Za-z0-9 ]/', ' ', Str::ascii($name)))));
+        $initials = strtoupper(implode('', array_map(fn ($w) => $w[0], $words)));
+        foreach ([$c.substr($initials, 0, 1), $c.substr($initials, 1, 1), $c.substr($initials, 0, 2)] as $try) {
+            if (strlen($try) >= 3 && ! League::where('code', $try)->exists()) {
+                return $try;
+            }
+        }
+        for ($n = 2; ; $n++) {
+            $try = $c.substr($initials ?: 'L', 0, 1).$n;
+            if (! League::where('code', $try)->exists()) {
+                return $try;
+            }
+        }
     }
 
     /** Set a league's current season by hand (fp:sync-leagues --set=NGA:12345). */

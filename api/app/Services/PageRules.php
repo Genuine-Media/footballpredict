@@ -156,14 +156,11 @@ class PageRules
     /** Homepage: the highest-chance 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. */
     /**
      * Homepage picks: "Today's Top Predictions" chosen by staff in the admin
-     * come first, in their order; the engine's top 1X2 picks (featured
-     * leagues, odds in the homepage range) fill in after them.
+     * come first, in their order; then every other match's main tip, in
+     * every league we cover (homepage leagues first), like BetGenuine.
      */
     private function homePicks(Collection $fixtures, string $date): Collection
     {
-        $min = (float) Setting::get('home_odds_min', 1.10);
-        $max = (float) Setting::get('home_odds_max', 1.50);
-
         $byId = $fixtures->keyBy('id');
         $staff = HomepagePick::whereDate('date', $date)->where('slot', 'pick')->orderBy('position')->get()
             ->map(function (HomepagePick $h) use ($byId) {
@@ -173,10 +170,9 @@ class PageRules
             })->filter()->unique('fixture_id')->values();
         $used = $staff->pluck('fixture_id')->flip();
 
-        $engine = $this->market($fixtures->filter(fn (Fixture $f) => $f->league->is_featured), 'FAV')
-            ->filter(fn (Prediction $p) => $p->odds >= $min - 1e-9 && $p->odds <= $max + 1e-9)
+        $engine = $this->market($fixtures, 'MAIN')
             ->reject(fn (Prediction $p) => $used->has($p->fixture_id))
-            ->sortBy(fn (Prediction $p) => [$p->fixture->league->sort_order, $p->odds])->values();
+            ->sortBy(fn (Prediction $p) => [$p->fixture->league->is_featured ? 0 : 1, $p->fixture->league->sort_order, $p->fixture->kickoff_at->timestamp])->values();
 
         return $staff->concat($engine)->values();
     }
@@ -242,11 +238,12 @@ class PageRules
     /** Featured leagues in display order, with counts of upcoming predicted matches. */
     public function leagueNav(): array
     {
-        $from = now();
-        $to = now()->addDays(4);
+        $counts = Fixture::whereBetween('kickoff_at', [now(), now()->addDays(5)])
+            ->selectRaw('league_id, count(*) as n')->groupBy('league_id')->pluck('n', 'league_id');
 
-        return League::where('is_active', true)->orderBy('sort_order')->get()->map(function (League $l) use ($from, $to) {
-            return $l->summary() + ['count' => Fixture::where('league_id', $l->id)->whereBetween('kickoff_at', [$from, $to])->count()];
-        })->all();
+        // Homepage leagues always; every other league while it has matches coming up.
+        return League::where('is_active', true)->orderByDesc('is_featured')->orderBy('sort_order')->get()
+            ->filter(fn (League $l) => $l->is_featured || ($counts[$l->id] ?? 0) > 0)
+            ->map(fn (League $l) => $l->summary() + ['count' => (int) ($counts[$l->id] ?? 0)])->values()->all();
     }
 }

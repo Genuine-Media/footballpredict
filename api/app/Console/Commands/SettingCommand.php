@@ -9,7 +9,7 @@ class SettingCommand extends Command
 {
     protected $signature = 'fp:setting {key} {value? : JSON or plain value; leave out to read}';
 
-    protected $description = 'Read or change a page/slip rule (e.g. fp:setting home_odds_max 1.6)';
+    protected $description = 'Read or change a page/slip rule (e.g. fp:setting banker_min_odds 1.25)';
 
     public function handle(): int
     {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Fixture;
+use App\Models\League;
 use App\Models\Prediction;
 use App\Services\PageRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -109,5 +110,30 @@ class FootyStatsPipelineTest extends TestCase
         $f = Fixture::where('status', 'scheduled')->first();
         $this->assertNull(Prediction::where('fixture_id', $f->id)->where('market', 'MAIN')->first());
         $this->assertNotNull(Prediction::where('fixture_id', $f->id)->where('market', 'FAV')->first());
+    }
+    public function test_every_league_chosen_in_footystats_gets_tips(): void
+    {
+        config(['footballpredict.footystats.key' => 'test-key']);
+        Http::fake([
+            'api.football-data-api.com/league-list*' => Http::response(['success' => true, 'data' => [
+                ['name' => 'England Premier League', 'league_name' => 'Premier League', 'country' => 'England', 'season' => [['id' => 1625, 'year' => 20252026]]],
+                ['name' => 'Egypt Egyptian Premier League', 'league_name' => 'Egyptian Premier League', 'country' => 'Egypt', 'season' => [['id' => 7001, 'year' => 20252026]]],
+                ['name' => 'England Championship', 'league_name' => 'Championship', 'country' => 'England', 'season' => [['id' => 7002, 'year' => 20252026]]],
+                ['name' => 'Jamaica Premier League', 'league_name' => 'Premier League', 'country' => 'Jamaica', 'season' => [['id' => 7003, 'year' => 2026]]],
+            ]]),
+        ]);
+        $importer = app(\App\Services\FootyStatsImporter::class);
+        $report = $importer->syncLeagues();
+        $this->assertStringContainsString('Added 3 more leagues', implode("\n", $report));
+
+        $egypt = League::firstWhere('footystats_name', 'Egypt Egyptian Premier League');
+        $this->assertSame(['Egyptian Premier League', 'egypt', 'egyptian-premier-league', true, false, 7001], [$egypt->name, $egypt->country_slug, $egypt->league_slug, (bool) $egypt->is_active, (bool) $egypt->is_featured, (int) $egypt->footystats_season_id]);
+        $this->assertSame('/egypt/egyptian-premier-league/predictions', $egypt->path());
+        $codes = League::pluck('code');
+        $this->assertSame($codes->count(), $codes->unique()->count());
+
+        // a second sync doesn't add them again
+        $importer->syncLeagues();
+        $this->assertSame(1, League::where('footystats_name', 'Jamaica Premier League')->count());
     }
 }

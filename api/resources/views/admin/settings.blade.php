@@ -34,7 +34,6 @@
         @csrf
         <label class="field"><span>Lock tips before kick-off</span><select class="sel" name="lock">@foreach ([30 => '30 minutes before', 60 => '1 hour before', 120 => '2 hours before'] as $v => $l)<option value="{{ $v }}" @selected($rules['lock'] === $v)>{{ $l }}</option>@endforeach</select></label>
         <label class="field"><span>Refresh tips and odds from FootyStats</span><select class="sel" name="refresh">@foreach ([1 => 'Every hour', 2 => 'Every 2 hours', 4 => 'Every 4 hours'] as $v => $l)<option value="{{ $v }}" @selected($rules['refresh'] === $v)>{{ $l }}</option>@endforeach</select></label>
-        <div class="field"><span>Homepage top 1X2 picks: odds between</span><span style="display:flex;gap:10px;align-items:center"><input class="in" name="min" inputmode="decimal" value="{{ number_format($rules['min'], 2) }}" style="width:110px" aria-label="Lowest odds"> and <input class="in" name="max" inputmode="decimal" value="{{ number_format($rules['max'], 2) }}" style="width:110px" aria-label="Highest odds"></span></div>
         <label class="field"><span>Sure and odds pages use picks rated</span><select class="sel" name="rated"><option value="3" @selected($rules['rated'] === 3)>High or Very High</option><option value="4" @selected($rules['rated'] === 4)>Very High only</option></select></label>
         <div><button class="btn primary" type="submit">Save rules</button></div>
       </form>

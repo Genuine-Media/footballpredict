@@ -1,6 +1,6 @@
 @extends('admin.layout')
 @section('title', 'Leagues')
-@section('desc', 'Which leagues get tips, which appear on the homepage, and which get automatic previews. Set a FootyStats season ID by hand when a league doesn\'t match on its own.')
+@section('desc', 'Every league chosen in your FootyStats account gets tips (fp:sync-leagues adds new ones). "Homepage" leagues are listed first on the homepage. Set a FootyStats season ID by hand when a league doesn\'t match on its own.')
 @section('content')
 <div class="stats">
   <div class="stat"><div class="k">Leagues</div><div class="v">{{ $leagues->count() }}</div></div>

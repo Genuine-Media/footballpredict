@@ -32,7 +32,6 @@ class SettingsController extends Controller
             ],
             'rules' => [
                 'lock' => (int) Setting::get('lock_minutes', 60), 'refresh' => (int) Setting::get('refresh_hours', 2),
-                'min' => (float) Setting::get('home_odds_min', 1.10), 'max' => (float) Setting::get('home_odds_max', 1.50),
                 'rated' => (int) Setting::get('rated_min', 3),
             ],
             'allowlist' => (string) Setting::get('admin_ip_allowlist', ''),
@@ -74,14 +73,12 @@ class SettingsController extends Controller
     {
         $d = $r->validate([
             'lock' => 'required|in:30,60,120', 'refresh' => 'required|in:1,2,4',
-            'min' => 'required|numeric|min:1.01|max:5', 'max' => 'required|numeric|gt:min|max:10', 'rated' => 'required|in:3,4',
-        ], ['max.gt' => 'The lowest odds must be below the highest.']);
+            'rated' => 'required|in:3,4',
+        ]);
         Setting::put('lock_minutes', (int) $d['lock']);
         Setting::put('refresh_hours', (int) $d['refresh']);
-        Setting::put('home_odds_min', round((float) $d['min'], 2));
-        Setting::put('home_odds_max', round((float) $d['max'], 2));
         Setting::put('rated_min', (int) $d['rated']);
-        AdminActivity::log('settings.rules', "Prediction rules: lock {$d['lock']} min before kick-off, refresh every {$d['refresh']} h, homepage odds {$d['min']}–{$d['max']}, sure pages ".((int) $d['rated'] === 4 ? 'Very High only' : 'High or Very High'));
+        AdminActivity::log('settings.rules', "Prediction rules: lock {$d['lock']} min before kick-off, refresh every {$d['refresh']} h, sure pages ".((int) $d['rated'] === 4 ? 'Very High only' : 'High or Very High'));
         WebCache::flush('settings');
 
         return back()->with('toast', 'Rules saved.');
