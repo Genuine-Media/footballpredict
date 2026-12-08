@@ -584,6 +584,29 @@ class SiteController extends Controller
         return array_map(fn ($d) => ['date' => $d, 'groups' => P::groups($byDay->get($d, collect()))], $dates);
     }
 
+    /** Booking code converter (design: Convert). */
+    public function convert(Request $r): JsonResponse
+    {
+        $books = array_keys(config('footballpredict.convert.bookies'));
+        $v = $r->validate([
+            'from' => ['required', 'in:'.implode(',', $books)],
+            'to' => ['required', 'in:'.implode(',', $books), 'different:from'],
+            'code' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
+            'country' => ['required', 'in:'.implode(',', config('footballpredict.convert.countries'))],
+        ], [
+            'code.required' => 'Enter a booking code to convert.',
+            'code.regex' => 'A booking code has only letters and numbers.',
+            'to.different' => 'Pick two different bookmakers.',
+        ]);
+        try {
+            $out = app(\App\Services\ConvertService::class)->convert($v['from'], $v['to'], $v['code'], $v['country']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($out)->header('Cache-Control', 'no-store');
+    }
+
     public function sitemap(): JsonResponse
     {
         $min = (int) Setting::get('index_min_matches', 5);

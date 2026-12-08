@@ -114,4 +114,27 @@ return [
             '/how-we-predict' => 'How we predict', '/responsible-gambling' => 'Responsible gambling',
         ],
     ],
+
+    /*
+     * Booking code converter (design: Convert). Codes are converted by
+     * convertbetcodes.com's API (GET /conversion_v2), which needs an API key
+     * from them. Bookmaker keys are "bookie:cc" where the bookmaker works per
+     * country ({cc} is replaced by ng, gh or ke). Check them against the
+     * provider's GET /supported_bookies once the key is in.
+     */
+    'convert' => [
+        'url' => env('CONVERT_API_URL', 'https://convertbetcodes.com/api'),
+        'key' => env('CONVERT_API_KEY'),
+        'bookies' => [
+            'sportybet' => ['SportyBet', 'sportybet:{cc}'],
+            'bet9ja' => ['Bet9ja', 'bet9ja'],
+            '1xbet' => ['1xBet', '1xbet:{cc}'],
+            'betking' => ['BetKing', 'betking'],
+            'betway' => ['Betway', 'betway:{cc}'],
+            'msport' => ['MSport', 'msport:{cc}'],
+            '22bet' => ['22Bet', '22bet'],
+            'footballcom' => ['Football.com', 'footballcom:{cc}'],
+        ],
+        'countries' => ['ng', 'gh', 'ke'],
+    ],
 ];

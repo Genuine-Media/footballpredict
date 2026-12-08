@@ -22,4 +22,5 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('results', 'results');
     Route::get('sitemap', 'sitemap');
     Route::get('search', 'search');
+    Route::post('convert', 'convert')->middleware('throttle:convert');
 });

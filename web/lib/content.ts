@@ -493,3 +493,11 @@ export const HOW_WE_PREDICT = {
 export function fill(text: string, vars: Record<string, string | number | undefined>): string {
   return text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m))
 }
+
+/** Convert Code page (design: Convert): the questions under the converter. */
+export const CONVERT_FAQ: [string, string][] = [
+  ['Is converting a booking code free?', 'Yes. Converting is free and you do not need an account with us. You only need an account with the bookmaker you want to bet on.'],
+  ['Why are some games missing from my new code?', 'Each bookmaker offers different games and markets. If the new bookmaker does not offer a game or market from your code, we leave it out and show you which one.'],
+  ['Will the odds be the same?', 'Not always. Every bookmaker sets its own odds, so the total can go up or down. We show both prices for each selection so you can compare.'],
+  ['Does it work for Ghana and Kenya?', 'Yes. Pick your country before you convert, because booking codes only work in the country they were made for.'],
+]
