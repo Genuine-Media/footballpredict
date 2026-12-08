@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 // Read-only JSON for the Next.js site (footballpredict.com).
 Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('meta', 'meta');
+    Route::get('seo', 'seo');
     Route::get('home', 'home');
     Route::get('matches', 'matches');
     Route::get('live', 'live');

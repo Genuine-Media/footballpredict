@@ -545,3 +545,36 @@ h1, h2, h3 { font-family: var(--head); letter-spacing: -0.01em; }
 .morepanel a:hover { background: #F2F4F7; }
 .tabbar button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; border: 0; background: transparent; font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; }
 .tabbar button[aria-expanded="true"] { color: var(--ink); box-shadow: inset 0 3px 0 var(--brand); }
+
+/* Top Match of the Day (homepage, chosen in the admin) */
+.topmatch { display: flex; flex-wrap: wrap; gap: 0; margin: 14px 0; overflow: hidden; }
+.topmatch .tm-l { flex: 1 1 300px; min-width: 0; padding: 16px 18px; background: var(--ink); color: #FFF; }
+.topmatch .tm-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--brand); color: var(--ink); font-size: var(--s12); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.topmatch h2 { margin: 10px 0 2px; font-family: var(--head); font-size: 22px; line-height: 1.2; }
+.topmatch h2 a { color: #FFF; text-decoration: none; }
+.topmatch .tm-meta { margin: 0; font-size: var(--s13); color: #D4D4D4; }
+.topmatch .tm-tip { display: flex; align-items: baseline; gap: 10px; margin: 12px 0 0; }
+.topmatch .tm-tip .tp { font-family: var(--head); font-size: 28px; font-weight: 700; color: var(--brand); line-height: 1; }
+.topmatch .tm-tip .lb { font-size: var(--s13); color: #E5E5E5; }
+.topmatch .tm-tip .od { margin-left: auto; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
+.topmatch .tm-r { flex: 2 1 360px; min-width: 0; padding: 16px 18px; }
+.topmatch .tm-r h3 { margin: 0 0 6px; font-family: var(--head); font-size: var(--s18); line-height: 1.3; }
+.topmatch .tm-r p { margin: 0 0 8px; color: var(--body); font-size: var(--s14, 14px); }
+.topmatch .tm-by { font-size: var(--s13) !important; color: var(--muted) !important; }
+.topmatch .tm-by a { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+
+/* Expert analysis (match page) */
+.analysis-sec .an-by { margin: -4px 0 10px; font-size: var(--s13); color: var(--muted); }
+.analysis-sec .an-sum { font-size: 15px; font-weight: 600; color: var(--text); }
+.analysis-sec p { color: var(--body); line-height: 1.6; }
+.analysis-sec .an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.analysis-sec .an-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #FAFAF9; }
+.analysis-sec .an-box h3 { margin: 0 0 4px; font-size: var(--s13); text-transform: uppercase; letter-spacing: 0.05em; color: var(--soft); }
+.analysis-sec .an-box p { margin: 0; font-size: var(--s13); white-space: pre-line; }
+.analysis-sec .an-box.risk { background: #FFF8E6; border-color: #F5DFA3; }
+
+/* Contact buttons (footer, set in admin → Contact links) */
+.foot .contact { display: flex; gap: 8px; flex-wrap: wrap; }
+.foot .contact a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; }
+.foot .contact .wa { background: #25D366; color: #06371C; }
+.foot .contact .tg { background: #229ED9; color: #FFF; }

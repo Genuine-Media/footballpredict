@@ -4,8 +4,9 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { PathIcon, TAB_ICONS } from './Icons'
 import { ALL_PAGES } from '@/lib/site'
+import type { Contact } from '@/lib/types'
 
-export function Footer() {
+export function Footer({ contact }: { contact?: Contact }) {
   return (
     <footer className="foot">
       <div className="foot-in">
@@ -19,6 +20,12 @@ export function Footer() {
           <Link href="/statistics">Statistics</Link>
           <Link href="/responsible-gambling">Responsible gambling</Link>
         </div>
+        {(contact?.whatsapp || contact?.telegram) && (
+          <div className="contact">
+            {contact.whatsapp && <a className="wa" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
+            {contact.telegram && <a className="tg" href={contact.telegram} target="_blank" rel="noopener noreferrer">Join us on Telegram</a>}
+          </div>
+        )}
         <div className="copy">© {new Date().getFullYear()} FootballPredict.com</div>
       </div>
     </footer>

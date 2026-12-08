@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Presenters\FixturePresenter as P;
 use App\Models\Fixture;
+use App\Models\HomepagePick;
 use App\Models\JobRun;
 use App\Models\League;
 use App\Models\LeagueStat;
+use App\Models\MatchAnalysis;
 use App\Models\PagePick;
 use App\Models\PageStat;
+use App\Models\SeoPage;
 use App\Models\Prediction;
 use App\Models\Setting;
 use App\Models\Slip;
@@ -68,7 +71,27 @@ class SiteController extends Controller
     /** Leagues for menus, with upcoming match counts. */
     public function meta(): JsonResponse
     {
-        return $this->ok(['leagues' => $this->rules->leagueNav()], 300);
+        return $this->ok(['leagues' => $this->rules->leagueNav(), 'contact' => self::contact()], 300);
+    }
+
+    /** WhatsApp and Telegram buttons (admin: Contact links). Empty values hide the button. */
+    public static function contact(): array
+    {
+        $wa = preg_replace('/\D+/', '', (string) Setting::get('contact_whatsapp', ''));
+        $tg = trim((string) Setting::get('contact_telegram', ''));
+        if ($tg !== '' && str_starts_with($tg, '@')) {
+            $tg = 'https://t.me/'.substr($tg, 1);
+        }
+
+        return ['whatsapp' => $wa !== '' ? 'https://wa.me/'.$wa : null, 'telegram' => $tg !== '' ? $tg : null];
+    }
+
+    /** Per-page SEO overrides set in the admin, keyed by path. */
+    public function seo(): JsonResponse
+    {
+        $pages = SeoPage::all()->reject(fn (SeoPage $p) => $p->isEmpty())->mapWithKeys(fn (SeoPage $p) => [$p->path => $p->toSite()]);
+
+        return response()->json(['pages' => (object) $pages->all()])->header('Cache-Control', 'public, max-age=300');
     }
 
     public function home(Request $r): JsonResponse
@@ -92,6 +115,8 @@ class SiteController extends Controller
             'date' => $date,
             'days' => $days,
             'groups' => $groups,
+            'top_match' => $this->topMatch($date),
+            'staff_picks' => HomepagePick::whereDate('date', $date)->where('slot', 'pick')->count(),
             'desk_picks' => $this->deskPicks($today->toDateString()),
             'sure2' => $slips->has('odds2') ? $this->slipJson($slips['odds2']) : null,
             'slips' => $slips->except('odds2')->map(fn ($s) => [
@@ -114,6 +139,13 @@ class SiteController extends Controller
     {
         $fixtures = $this->rules->fixturesOn([$date]);
         $fixtures->each(fn ($f) => $f->predictions->each(fn ($p) => $p->setRelation('fixture', $f)));
+
+        // "Best Bets Today" chosen by staff in the admin replace the automatic cards
+        $staff = $this->staffPicks($date, 'best', $fixtures);
+        if ($staff->isNotEmpty()) {
+            return $staff->map(fn (Prediction $p) => ['tag' => 'Best Bet', 'label' => self::tipLabel($p), 'pick' => P::pick($p), 'checked' => true])->values()->all();
+        }
+
         $all = $fixtures->flatMap(fn ($f) => $f->predictions)->filter(fn ($p) => $p->market !== 'FAV' && $p->market !== 'CS');
         $checked = $all->filter(fn ($p) => $p->checked_by);
         $used = [];
@@ -136,6 +168,30 @@ class SiteController extends Controller
             $pick('Goal Bet', fn ($p) => ($p->market === 'BTTS' && $p->selection === 'GG') || ($p->market === 'OU25' && $p->selection === 'O')),
             $pick('Value Bet', fn ($p) => in_array($p->market, ['MAIN', 'OU25', 'BTTS'], true) && $p->odds >= 1.70),
         ]));
+    }
+
+    /** Staff homepage picks of one slot as the fixtures' predictions, in the staff's order. */
+    private function staffPicks(string $date, string $slot, Collection $fixtures): Collection
+    {
+        $byId = $fixtures->keyBy('id');
+
+        return HomepagePick::whereDate('date', $date)->where('slot', $slot)->orderBy('position')->get()
+            ->map(fn (HomepagePick $h) => $byId->get($h->fixture_id)?->predictions->first(fn (Prediction $p) => $p->market === $h->market && $p->selection === $h->selection))
+            ->filter()->values();
+    }
+
+    /** The Top Match staff chose for a date, with its expert analysis once published. */
+    private function topMatch(string $date): ?array
+    {
+        $fixtures = $this->rules->fixturesOn([$date]);
+        $fixtures->each(fn ($f) => $f->predictions->each(fn ($p) => $p->setRelation('fixture', $f)));
+        $p = $this->staffPicks($date, 'top', $fixtures)->first();
+        if (! $p) {
+            return null;
+        }
+        $a = MatchAnalysis::where('fixture_id', $p->fixture_id)->where('status', 'published')->first();
+
+        return ['label' => self::tipLabel($p), 'pick' => P::pick($p), 'analysis' => $a ? array_intersect_key($a->toSite(), array_flip(['analyst', 'headline', 'summary'])) : null];
     }
 
     public static function tipLabel(Prediction $p): string
@@ -357,6 +413,7 @@ class SiteController extends Controller
                 'ht' => $fixture->ht_home !== null ? ['home' => $fixture->ht_home, 'away' => $fixture->ht_away] : null,
                 'corners' => $fixture->corners_home !== null && $fixture->status === 'finished' ? ['home' => $fixture->corners_home, 'away' => $fixture->corners_away] : null,
                 'labels' => $fixture->predictions->mapWithKeys(fn ($p) => [$p->market => self::tipLabel($p->setRelation('fixture', $fixture))])->all(),
+                'analysis' => MatchAnalysis::where('fixture_id', $fixture->id)->where('status', 'published')->first()?->toSite(),
             ],
             'league' => $league->summary(),
             'form' => ['home' => $form($fixture->home_team_id), 'away' => $form($fixture->away_team_id)],

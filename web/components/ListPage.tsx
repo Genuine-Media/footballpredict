@@ -9,6 +9,7 @@ import { HitBadge, Prose, SubHead } from './Blocks'
 import DatePicker from './DatePicker'
 import KickTime from './KickTime'
 import MatchBoard from './MatchBoard'
+import { withSeo } from '@/lib/overrides'
 
 export interface Matches extends Base {
   page: string
@@ -64,7 +65,7 @@ function TopPicks({ title, picks, stats }: { title: string; picks: Pick[]; stats
 export default async function ListPage({ kind, date }: { kind: ListKind; date?: string }) {
   const page = kind === 'date' ? 'today' : kind
   const d = await api<Matches>('matches', { page, date: kind === 'date' ? date : date })
-  const c = COPY[kind]
+  const c = kind === 'date' ? COPY[kind] : await withSeo(COPY[kind], COPY[kind].path)
   const v = vars(d)
   const tomorrow = addDays(d.today, 1)
   let h1 = fill(c.h1, v)

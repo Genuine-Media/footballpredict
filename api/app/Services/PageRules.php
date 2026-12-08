@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Fixture;
+use App\Models\HomepagePick;
 use App\Models\League;
 use App\Models\Prediction;
 use App\Models\Setting;
@@ -132,7 +133,7 @@ class PageRules
         $main = $this->market($fixtures, 'MAIN');
 
         return match ($page) {
-            'home' => $this->homePicks($fixtures),
+            'home' => $this->homePicks($fixtures, $dates[0]),
             'today', 'tomorrow' => $main->sortBy(fn ($p) => $p->fixture->kickoff_at->timestamp)->values(),
             'tomorrow-top', 'weekend-top', 'sure-win-predictions' => $page === 'sure-win-predictions'
                 ? $this->bestPerFixture($fixtures)
@@ -153,14 +154,31 @@ class PageRules
     }
 
     /** Homepage: the highest-chance 1, X or 2 in each featured-league match, odds 1.10–1.50, top leagues first. */
-    private function homePicks(Collection $fixtures): Collection
+    /**
+     * Homepage picks: "Today's Top Predictions" chosen by staff in the admin
+     * come first, in their order; the engine's top 1X2 picks (featured
+     * leagues, odds in the homepage range) fill in after them.
+     */
+    private function homePicks(Collection $fixtures, string $date): Collection
     {
         $min = (float) Setting::get('home_odds_min', 1.10);
         $max = (float) Setting::get('home_odds_max', 1.50);
 
-        return $this->market($fixtures->filter(fn (Fixture $f) => $f->league->is_featured), 'FAV')
+        $byId = $fixtures->keyBy('id');
+        $staff = HomepagePick::whereDate('date', $date)->where('slot', 'pick')->orderBy('position')->get()
+            ->map(function (HomepagePick $h) use ($byId) {
+                $f = $byId->get($h->fixture_id);
+
+                return $f?->predictions->first(fn (Prediction $p) => $p->market === $h->market && $p->selection === $h->selection);
+            })->filter()->unique('fixture_id')->values();
+        $used = $staff->pluck('fixture_id')->flip();
+
+        $engine = $this->market($fixtures->filter(fn (Fixture $f) => $f->league->is_featured), 'FAV')
             ->filter(fn (Prediction $p) => $p->odds >= $min - 1e-9 && $p->odds <= $max + 1e-9)
+            ->reject(fn (Prediction $p) => $used->has($p->fixture_id))
             ->sortBy(fn (Prediction $p) => [$p->fixture->league->sort_order, $p->odds])->values();
+
+        return $staff->concat($engine)->values();
     }
 
     /** The 2 fixtures with the largest gap among rated Win tips: their predicted scores. */

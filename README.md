@@ -87,7 +87,7 @@ Follow the build spec's hosting checklist first (back up, remove only the old Be
 2. In `api/.env`: `ADMIN_DOMAIN=admin.footballpredict.com`, `SESSION_SECURE_COOKIE=true` (already in `.env.example`), then `php artisan config:cache && php artisan route:cache`.
 3. Create the first super admin (prints a one-time password):
    `php artisan fp:admin you@footballpredict.com "Your Name"`
-4. Sign in at `https://admin.footballpredict.com`, scan the QR code with Google Authenticator or 1Password, and keep the 10 backup codes somewhere safe. Invite the rest of the team from **Admin team** (work emails only; the invite link lasts 48 hours).
+4. Sign in at `https://admin.footballpredict.com` with that email and password, then set your own password under **My Profile**. Add the rest of the team from **Admin Management** (work emails only; each gets a temporary password shown once).
 5. Optional: Settings → Admin sign-in security → IP allowlist. Add your own IP first; the page shows it.
 
 **3. Site at `footballpredict.com`.**
@@ -109,14 +109,20 @@ Everything below is done in the admin now:
 
 | Task | Where in admin.footballpredict.com |
 |---|---|
-| Add SportyBet, Bet9ja and 1xBet codes to today's slips | Slips & codes → open a slip → Save codes (a bookmaker without a code is hidden on the site) |
-| Rebuild a slip from the latest tips (before its first kick-off) | Slips & codes → slip → Rebuild |
-| Set a tip by hand (game weeks 1–2, corrections), add an analyst note | Tips → Edit (locks the tip, keeps the edit history, shows "Checked by" on the match page) |
+| Choose the day's Top Match (with expert analysis), Best Bets and Top Predictions | Homepage → Save & Publish (anything left empty falls back to the engine's top 1X2 picks) |
+| See every fixture's tips, prices and who set them | Predictions (Prediction Control Centre) |
+| Set a tip by hand, add an analyst note | Predictions → open a match → Edit (locks the tip, keeps the edit history, shows "Checked by" on the match page) |
+| Tip game weeks 1–2 | Game 1–2 Manual → choose tip and rating → Publish |
+| Find strong odds favourites and their past-year win rate | Tips Dashboard |
+| Add SportyBet, Bet9ja and 1xBet codes to today's slips | Slips & Codes → Manage → Save codes (a bookmaker without a code is hidden on the site) |
+| Rebuild a slip from the latest tips (before its first kick-off) | Slips & Codes → Manage → Rebuild |
 | Decide a result when FootyStats and API-Football disagree, or a match is postponed | Grading → Needs a decision |
-| Lock time, refresh interval, homepage odds range, rated level | Settings → Prediction rules |
-| Turn leagues on or off, homepage and auto previews | Settings → Leagues we cover |
-| Check the data feeds | Settings → Data feeds → Check now |
-| Add or remove staff, change roles | Admin team |
+| Search title, description, heading and intro of a page | SEO → Edit |
+| WhatsApp and Telegram buttons in the footer | Contact links |
+| Turn leagues on or off, homepage and auto previews, FootyStats season IDs | Leagues |
+| Lock time, refresh interval, homepage odds range, rated level, data feeds, IP allowlist | Settings |
+| Add staff, change access levels, reset passwords, sign people out | Admin Management |
+| Who did what, and when | Audit Logs |
 
 The artisan commands still work as a back-up from the cPanel Terminal:
 

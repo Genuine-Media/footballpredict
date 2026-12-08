@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Signed in, two-step check passed, account active, and (optionally) an allowed IP. */
+/** Signed in, account active, and (optionally) an allowed IP. */
 class AdminAuth
 {
     public function handle(Request $request, Closure $next): Response
@@ -19,12 +19,6 @@ class AdminAuth
             Auth::logout();
 
             return redirect()->route('admin.login');
-        }
-        if (! $user->hasTwoStep()) {
-            return redirect()->route('admin.setup');
-        }
-        if (! $request->session()->get('admin_two_step')) {
-            return redirect()->route('admin.code');
         }
         view()->share('me', $user);
 

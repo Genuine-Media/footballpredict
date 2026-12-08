@@ -2,7 +2,9 @@ import { HOW_WE_PREDICT as C } from '@/lib/content'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import Rich from '@/components/Rich'
 
-export const metadata = meta(C.title, C.description, C.path)
+export async function generateMetadata() {
+  return meta(C.title, C.description, C.path)
+}
 
 export default function Page() {
   return (

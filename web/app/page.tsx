@@ -4,7 +4,7 @@ import { COPY, fill } from '@/lib/content'
 import { longDate, odds, SITE_URL } from '@/lib/format'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { matchName, tipLabel, tipShort } from '@/lib/tips'
-import type { Base, Group, HitStats, Leader, League, Pick, Slip, Trend } from '@/lib/types'
+import type { Analysis, Base, Group, HitStats, Leader, League, Pick, Slip, Trend } from '@/lib/types'
 import { Prose } from '@/components/Blocks'
 import BookingCode from '@/components/BookingCode'
 import DayStrip, { type Day } from '@/components/DayStrip'
@@ -12,11 +12,14 @@ import HeroSlider, { type Slide } from '@/components/HeroSlider'
 import { Arrow, PathIcon, Right, TAB_ICONS } from '@/components/Icons'
 import KickTime from '@/components/KickTime'
 import MatchBoard from '@/components/MatchBoard'
+import { withSeo } from '@/lib/overrides'
 
 interface Home extends Base {
   date: string
   days: Day[]
   groups: Group[]
+  top_match: { label: string; pick: Pick; analysis: Analysis | null } | null
+  staff_picks: number
   desk_picks: { tag: string; label: string; pick: Pick; checked: boolean }[]
   sure2: Slip | null
   slips: { type: string; name: string; total_odds: number; legs: number; status: string; page: string }[]
@@ -158,7 +161,24 @@ export default async function HomePage({ searchParams }: Props) {
     </section>
   )
 
-  const c = COPY.home
+  const tm = d.top_match
+  const topMatch = tm && (
+    <section className="card topmatch" aria-labelledby="tm-h">
+      <div className="tm-l">
+        <span className="tm-tag">Top Match of the Day</span>
+        <h2 id="tm-h"><Link href={tm.pick.fixture.path}>{matchName(tm.pick.fixture)}</Link></h2>
+        <p className="tm-meta">{tm.pick.fixture.league.name} · {tm.pick.fixture.state === 'up' ? <KickTime iso={tm.pick.fixture.kickoff} /> : tm.pick.fixture.minute ?? 'Full time'}</p>
+        <p className="tm-tip"><span className="tp">{tipShort(tm.pick)}</span><span className="lb">{tm.label}</span><span className="od">{odds(tm.pick.odds)}</span></p>
+      </div>
+      <div className="tm-r">
+        {tm.analysis?.headline && <h3>{tm.analysis.headline}</h3>}
+        {tm.analysis?.summary && <p>{tm.analysis.summary}</p>}
+        <p className="tm-by">{tm.analysis?.analyst ? <>Expert analysis by <b>{tm.analysis.analyst}</b></> : 'Chosen by our analysts'} · <Link href={tm.pick.fixture.path + (tm.analysis ? '#analysis' : '')}>{tm.analysis ? 'Read the full analysis' : 'Match preview'}<Arrow size={14} /></Link></p>
+      </div>
+    </section>
+  )
+
+  const c = await withSeo(COPY.home, '/')
   return (
     <main className="wrap">
       <JsonLd data={[
@@ -179,12 +199,13 @@ export default async function HomePage({ searchParams }: Props) {
         <Link href="/statistics"><PathIcon d={TAB_ICONS.stats} />Statistics</Link>
         <Link href="/results"><PathIcon d={TAB_ICONS.results} />Results</Link>
       </nav>
+      {topMatch}
       <MatchBoard
         featured
         sections={[{ groups: d.groups }]}
         leagues={d.leagues}
         top={<DayStrip days={d.days} current={d.date} liveCount={d.live_count} />}
-        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2><p className="ov-sub">The likeliest 1, X or 2 in each top-league match, at odds from 1.10 to 1.50 · {count} {count === 1 ? 'pick' : 'picks'}</p></div>}
+        heading={<div style={{ textAlign: 'center' }}><h2 className="h2c">Football Expert Predictions for {isToday ? 'Today' : longDate(d.date, false)}</h2><p className="ov-sub">{d.staff_picks > 0 ? 'Picked by our analysts first, then the likeliest 1, X or 2 in each top-league match' : 'The likeliest 1, X or 2 in each top-league match, at odds from 1.10 to 1.50'} · {count} {count === 1 ? 'pick' : 'picks'}</p></div>}
         emptyText={isToday ? 'No top-league match today has a 1, X or 2 priced between 1.10 and 1.50. See every match on Today Match Predictions.' : 'Pick another day or open Today Match Predictions.'}
         after={<><Link href="/today-predictions" className="cta">All Today&apos;s Tips<Arrow /></Link>{overview}</>}
         right={right}
