@@ -5,6 +5,7 @@ import type { Base } from '@/lib/types'
 import { longDate } from '@/lib/format'
 import BookingCode from './BookingCode'
 import { timeText, useVisitorTz } from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The bet slip page (design: Slip): five slips, each for yesterday, today and
    tomorrow, with the legs, total odds, a stake and the booking codes. */
@@ -82,7 +83,7 @@ export default function SlipView({ d, initialDay = 'today' }: { d: SlipViewData;
                   </span>
                   <span className="c-m">
                     <Link href={l.path}>{l.match}</Link>
-                    <span className="pk"><span aria-hidden="true" className="cb">{l.code}</span><span className="tx"><span className="desk-only">{l.pick} · {l.league}</span><span className="phone-only">{l.pick}</span></span></span>
+                    <span className="pk"><LeagueBadge code={l.code} className="cb" /><span className="tx"><span className="desk-only">{l.pick} · {l.league}</span><span className="phone-only">{l.pick}</span></span></span>
                   </span>
                   <span className="c-tip"><span role="img" aria-label={`Tip ${tip}`} className={'st-tip' + (tip.length > 2 ? ' l3' : tip.length > 1 ? ' long' : '')} style={{ width: 32, height: 32 }}>{tip}</span></span>
                   <span className="c-o">{l.odds?.toFixed(2) ?? '–'}</span>

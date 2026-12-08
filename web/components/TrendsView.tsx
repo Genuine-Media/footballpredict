@@ -4,6 +4,7 @@ import { useState } from 'react'
 import KickTime from './KickTime'
 import { Picker, TipCircle } from './StatsView'
 import type { Base } from '@/lib/types'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The Trends page (design: Trends): each match's stand-out trends by day,
    the pick the trends point to and our tip. */
@@ -66,7 +67,7 @@ export default function TrendsView({ d }: { d: TrendsData }) {
               <article key={m.path} className="tr-card">
                 <div className="tr-meta">
                   {m.live ? <span className="lv">LIVE {m.live}</span> : <span className="tm"><KickTime iso={m.kickoff} /></span>}
-                  <span aria-hidden="true" className="code-badge sm">{m.league.code}</span>
+                  <LeagueBadge code={m.league.code} className="code-badge sm" />
                   <span className="lgn">{m.league.name}</span>
                 </div>
                 <h3><Link href={m.path}>{m.home} <span>v</span> {m.away}</Link></h3>

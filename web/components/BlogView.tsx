@@ -5,6 +5,7 @@ import type { Base } from '@/lib/types'
 import Cover from './BlogCovers'
 import { postDate } from '@/lib/format'
 import { useVisitorTz } from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The blog (design: Blog): categories, the featured post, latest match
    previews, the posts, most read this week and categories. */
@@ -71,7 +72,7 @@ export default function BlogView({ d }: { d: BlogData }) {
               <div className="g">
                 {d.latest_previews.map((p) => (
                   <Link key={p.path} href={p.path}>
-                    <span className="w"><span className="cd">{p.code}</span>{when(p)}</span>
+                    <span className="w"><LeagueBadge code={p.code} className="cd" />{when(p)}</span>
                     <span className="m">{p.match}</span>
                     <span className="f"><span className={'ty' + (p.desk ? ' desk' : '')}>{p.desk ? 'Desk' : 'Auto'}</span>Tip <strong>{p.tip ?? '–'}</strong></span>
                   </Link>

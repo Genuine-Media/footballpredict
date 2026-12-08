@@ -31,3 +31,6 @@ Schedule::command('fp:stats')->dailyAt('04:00')->timezone($tz);
 
 // New seasons appear in FootyStats over the summer.
 Schedule::command('fp:sync-leagues')->weeklyOn(1, '03:00')->timezone($tz);
+
+// logos for leagues that don't have one yet (new leagues from the weekly sync)
+Schedule::command('fp:league-logos')->dailyAt('03:15')->timezone($tz)->withoutOverlapping(30);

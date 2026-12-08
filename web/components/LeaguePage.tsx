@@ -5,6 +5,7 @@ import { Prose } from './Blocks'
 import LeagueView, { type LeaguePanelData, type LeagueTab } from './LeagueView'
 import { withSeo } from '@/lib/overrides'
 import { SHOW_PAGE_TEXT } from '@/lib/site'
+import { LeagueBadge } from './LeagueBadge'
 export interface LeagueData extends Base {
   league: League
   days: { date: string; matches: Card[] }[]
@@ -61,7 +62,7 @@ export default async function LeaguePage({ d, tab = 'predictions' }: { d: League
   const hero = (
     <>
       <div className="lg-top">
-        <span className="lg-badge" aria-hidden>{l.code}</span>
+        <LeagueBadge code={l.code} className="lg-badge" />
         <div>
           <p className="lg-kick">{l.country}{d.page.season ? ` · Season ${d.page.season}` : ''}</p>
           <h1 id="lg-title">{c.h1}</h1>
@@ -75,7 +76,7 @@ export default async function LeaguePage({ d, tab = 'predictions' }: { d: League
       <div className="kicker">Top Leagues</div>
       {nav.map((x) => (
         <Link key={x.code} href={x.path} aria-current={x.code === l.code ? 'page' : undefined}>
-          <span className="code-badge" aria-hidden>{x.code}</span><span className="nm">{x.name}</span>
+          <LeagueBadge code={x.code} /><span className="nm">{x.name}</span>
         </Link>
       ))}
     </nav>

@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Models\Fixture;
 use App\Models\League;
-use App\Models\Team;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The Statistics page (design: Stats) and the Trends page (design: Trends):
@@ -18,57 +18,120 @@ class StreaksService
     /** Trend lists on the Statistics page: [label, test on one game, pill kind]. */
     public const CATS = ['wins', 'unbeaten', 'losing', 'winless', 'over', 'btts', 'clean', 'fts'];
 
-    /** @var array<string, array> team-season key => games oldest first: home, for, against, res */
+    /**
+     * team-season key => games oldest first, each packed into one int (home × 1,000,000 + for × 1,000 + against),
+     * so a whole season of 160+ leagues stays a few MB instead of hundreds.
+     *
+     * @var array<string, int[]>
+     */
     private array $games = [];
 
-    /** @var array<string, array{team: Team, league: League}> */
+    /** @var array<string, array{0: int, 1: int}> team-season key => [team id, league id] */
     private array $who = [];
+
+    /** @var array<int, string> team id => name */
+    private array $names = [];
+
+    /** @var array<int, League> active leagues by id */
+    private array $leagues = [];
 
     private ?Collection $upcoming = null;
 
+    /** @var array<int, array<string, array<string, float>>> fixture id => market => selection => odds */
+    private array $prices = [];
+
+    /** @var array<int, array<string, array{selection: string, odds: ?float}>> fixture id => MAIN / BTTS tip */
+    private array $tips = [];
+
+    /** @var array<int, Fixture>|null team id => its next fixture */
+    private ?array $nextIdx = null;
+
     public function __construct(private PageRules $rules) {}
 
-    /** Every team's league games this season (active leagues), oldest first. */
+    /** Every team's league games this season (active leagues), oldest first, read row by row. */
     private function load(): void
     {
         if ($this->games) {
             return;
         }
-        $fixtures = Fixture::query()
-            ->whereHas('season', fn ($q) => $q->where('is_current', true))
-            ->whereHas('league', fn ($q) => $q->where('is_active', true))
-            ->where('status', 'finished')->whereNotNull('ft_home')->whereNotNull('ft_away')
-            ->orderBy('kickoff_at')
-            ->get(['id', 'league_id', 'season_id', 'home_team_id', 'away_team_id', 'ft_home', 'ft_away', 'kickoff_at']);
-        $leagues = League::whereIn('id', $fixtures->pluck('league_id')->unique())->get()->keyBy('id');
-        $teams = Team::whereIn('id', $fixtures->pluck('home_team_id')->merge($fixtures->pluck('away_team_id'))->unique())->get()->keyBy('id');
-
-        foreach ($fixtures as $f) {
-            foreach ([true, false] as $home) {
-                $team = $home ? $f->home_team_id : $f->away_team_id;
-                $for = $home ? $f->ft_home : $f->ft_away;
-                $against = $home ? $f->ft_away : $f->ft_home;
-                $key = $team.'-'.$f->season_id;
-                $this->games[$key][] = ['home' => $home, 'for' => $for, 'against' => $against, 'res' => $for > $against ? 'W' : ($for === $against ? 'D' : 'L')];
-                if (! isset($this->who[$key]) && $teams->has($team) && $leagues->has($f->league_id)) {
-                    $this->who[$key] = ['team' => $teams[$team], 'league' => $leagues[$f->league_id]];
-                }
+        $rows = DB::table('fixtures as f')
+            ->join('seasons as s', 's.id', '=', 'f.season_id')
+            ->join('leagues as l', 'l.id', '=', 'f.league_id')
+            ->where('s.is_current', true)->where('l.is_active', true)
+            ->where('f.status', 'finished')->whereNotNull('f.ft_home')->whereNotNull('f.ft_away')
+            ->orderBy('f.kickoff_at')
+            ->select(['f.league_id', 'f.season_id', 'f.home_team_id', 'f.away_team_id', 'f.ft_home', 'f.ft_away'])
+            ->cursor();
+        $teamIds = [];
+        foreach ($rows as $r) {
+            foreach ([1, 0] as $home) {
+                $team = (int) ($home ? $r->home_team_id : $r->away_team_id);
+                $for = (int) ($home ? $r->ft_home : $r->ft_away);
+                $against = (int) ($home ? $r->ft_away : $r->ft_home);
+                $key = $team.'-'.$r->season_id;
+                $this->games[$key][] = $home * 1000000 + $for * 1000 + $against;
+                $this->who[$key] ??= [$team, (int) $r->league_id];
+                $teamIds[$team] = true;
             }
+        }
+        $this->leagues = League::where('is_active', true)->get()->keyBy('id')->all();
+        foreach (array_chunk(array_keys($teamIds), 1000) as $ids) {
+            $this->names += DB::table('teams')->whereIn('id', $ids)->pluck('name', 'id')->all();
         }
     }
 
-    /** Fixtures from today to the end of the fixture window that have not finished. */
+    /** One team's games as rows: home, for, against, res (W/D/L). */
+    private static function unpack(array $packed): array
+    {
+        return array_map(static function (int $x): array {
+            $for = intdiv($x % 1000000, 1000);
+            $against = $x % 1000;
+
+            return ['home' => $x >= 1000000, 'for' => $for, 'against' => $against, 'res' => $for > $against ? 'W' : ($for === $against ? 'D' : 'L')];
+        }, $packed);
+    }
+
+    /** A team's games overall, at home and away. */
+    private static function scoped(array $games): array
+    {
+        return ['all' => $games, 'home' => array_values(array_filter($games, fn ($g) => $g['home'])), 'away' => array_values(array_filter($games, fn ($g) => ! $g['home']))];
+    }
+
+    /** The team and league behind a team-season key, or null when either has gone. */
+    private function owner(string $key): ?array
+    {
+        [$team, $league] = $this->who[$key] ?? [0, 0];
+
+        return isset($this->names[$team], $this->leagues[$league]) ? [$team, $this->names[$team], $this->leagues[$league]] : null;
+    }
+
+    /**
+     * Fixtures from today to the end of the fixture window that have not finished, with only
+     * the odds and tips these pages show (no correct-score or corner prices).
+     */
     private function upcoming(): Collection
     {
         if ($this->upcoming === null) {
             $today = PageRules::today();
-            $dates = [];
-            for ($i = 0; $i <= (int) config('footballpredict.days_ahead', 6); $i++) {
-                $dates[] = $today->copy()->addDays($i)->toDateString();
+            [$from] = PageRules::dayBounds($today);
+            [, $to] = PageRules::dayBounds($today->copy()->addDays((int) config('footballpredict.days_ahead', 6)));
+            $this->upcoming = Fixture::with(['league', 'home:id,name', 'away:id,name'])
+                ->whereHas('league', fn ($q) => $q->where('is_active', true))
+                ->where('kickoff_at', '>=', $from)->where('kickoff_at', '<', $to)
+                ->whereNotIn('status', ['finished', 'postponed', 'abandoned', 'cancelled'])
+                ->orderBy('kickoff_at')->get()
+                ->filter(fn (Fixture $f) => $f->home && $f->away && $f->league)->values();
+            // prices and tips as plain numbers, not one object per row
+            foreach (array_chunk($this->upcoming->pluck('id')->all(), 1000) as $ids) {
+                $odds = DB::table('odds')->whereIn('fixture_id', $ids)->whereIn('market', ['1X2', 'DC', 'OU25', 'BTTS'])->get(['fixture_id', 'market', 'selection', 'odds']);
+                foreach ($odds as $o) {
+                    $this->prices[(int) $o->fixture_id][$o->market][$o->selection] = (float) $o->odds;
+                }
+                $tips = DB::table('predictions')->whereIn('fixture_id', $ids)->whereIn('market', ['MAIN', 'BTTS'])->get(['fixture_id', 'market', 'selection', 'odds']);
+                foreach ($tips as $p) {
+                    $this->tips[(int) $p->fixture_id][$p->market] = ['selection' => $p->selection, 'odds' => $p->odds === null ? null : (float) $p->odds];
+                }
             }
-            $this->upcoming = $this->rules->fixturesOn($dates)
-                ->filter(fn (Fixture $f) => ! in_array($f->status, ['finished', 'postponed', 'abandoned', 'cancelled'], true))
-                ->sortBy(fn (Fixture $f) => $f->kickoff_at->timestamp)->values();
         }
 
         return $this->upcoming;
@@ -126,12 +189,20 @@ class StreaksService
     /** A team's next match in the fixture window, with the 1X2 odds and our tip. */
     private function next(int $teamId): ?array
     {
-        $f = $this->upcoming()->first(fn (Fixture $f) => $f->home_team_id === $teamId || $f->away_team_id === $teamId);
+        if ($this->nextIdx === null) {
+            $this->nextIdx = [];
+            foreach ($this->upcoming() as $f) {
+                $this->nextIdx[$f->home_team_id] ??= $f;
+                $this->nextIdx[$f->away_team_id] ??= $f;
+            }
+        }
+        $f = $this->nextIdx[$teamId] ?? null;
         if (! $f) {
             return null;
         }
-        $odds = $f->odds->where('market', '1X2')->keyBy('selection');
-        $main = $f->predictions->firstWhere('market', 'MAIN');
+        $odds = $this->prices[$f->id]['1X2'] ?? [];
+        $main = $this->tips[$f->id]['MAIN'] ?? null;
+        $btts = $this->tips[$f->id]['BTTS'] ?? null;
 
         return [
             'path' => $f->path(),
@@ -140,10 +211,10 @@ class StreaksService
             'at_home' => $f->home_team_id === $teamId,
             'kickoff' => $f->kickoff_at->toIso8601ZuluString(),
             'day' => self::dayKey($f->kickoff_at),
-            'odds' => [$odds->get('1')?->odds, $odds->get('X')?->odds, $odds->get('2')?->odds],
-            'tip' => $main?->selection,
-            'tip_odds' => $main?->odds,
-            'btts' => ($b = $f->predictions->firstWhere('market', 'BTTS')) ? ['tip' => $b->selection, 'odds' => $b->odds] : null,
+            'odds' => [$odds['1'] ?? null, $odds['X'] ?? null, $odds['2'] ?? null],
+            'tip' => $main['selection'] ?? null,
+            'tip_odds' => $main['odds'] ?? null,
+            'btts' => $btts ? ['tip' => $btts['selection'], 'odds' => $btts['odds']] : null,
         ];
     }
 
@@ -151,44 +222,44 @@ class StreaksService
     public function statsPage(): array
     {
         $this->load();
-        $teams = [];
+        // rank every team on its run lengths first; pills only for the 80 each list shows
         $cats = array_fill_keys(self::CATS, []);
-        foreach ($this->games as $key => $games) {
-            if (! isset($this->who[$key])) {
+        foreach ($this->games as $key => $packed) {
+            if (! $this->owner($key)) {
                 continue;
             }
-            $scoped = ['all' => $games, 'home' => array_values(array_filter($games, fn ($g) => $g['home'])), 'away' => array_values(array_filter($games, fn ($g) => ! $g['home']))];
-            $hit = false;
+            $scoped = self::scoped(self::unpack($packed));
             foreach (self::CATS as $cat) {
-                $row = [];
-                $best = 0;
-                foreach ($scoped as $scope => $list) {
-                    $n = self::run($list, self::test($cat));
-                    $row[$scope] = [$n, self::pills($cat, $list)];
-                    $best = max($best, $n);
-                }
+                $test = self::test($cat);
+                $n = array_map(fn ($list) => self::run($list, $test), $scoped);
+                $best = max($n);
                 if ($best >= 2) {
-                    $cats[$cat][] = ['key' => $key, 'best' => $best] + $row;
-                    $hit = true;
+                    $cats[$cat][] = [$key, $n['all'], $best];
                 }
-            }
-            if ($hit) {
-                ['team' => $team, 'league' => $league] = $this->who[$key];
-                $teams[$key] = [
-                    'name' => $team->name, 'code' => $league->code, 'league' => $league->name,
-                    'league_path' => $league->path(), 'next' => $this->next($team->id),
-                ];
             }
         }
         foreach ($cats as $cat => $rows) {
-            usort($rows, fn ($a, $b) => [$b['all'][0], $b['best']] <=> [$a['all'][0], $a['best']]);
-            $cats[$cat] = array_map(fn ($r) => ['team' => $r['key'], 'all' => $r['all'], 'home' => $r['home'], 'away' => $r['away']], array_slice($rows, 0, 80));
+            usort($rows, fn ($a, $b) => [$b[1], $b[2]] <=> [$a[1], $a[2]]);
+            $cats[$cat] = array_map(function ($r) use ($cat) {
+                $out = ['team' => $r[0]];
+                foreach (self::scoped(self::unpack($this->games[$r[0]])) as $scope => $list) {
+                    $out[$scope] = [self::run($list, self::test($cat)), self::pills($cat, $list)];
+                }
+
+                return $out;
+            }, array_slice($rows, 0, 80));
         }
         $used = array_unique(array_merge(...array_map(fn ($rows) => array_column($rows, 'team'), array_values($cats))));
+        // names, league and next match only for the teams the lists show
+        $teams = [];
+        foreach ($used as $key) {
+            [$teamId, $name, $league] = $this->owner($key);
+            $teams[$key] = ['name' => $name, 'code' => $league->code, 'league' => $league->name, 'league_path' => $league->path(), 'next' => $this->next($teamId)];
+        }
 
         return [
             'top' => $this->topTrends($cats, $teams),
-            'teams' => array_intersect_key($teams, array_flip($used)),
+            'teams' => $teams,
             'cats' => $cats,
             'leagues' => $this->leagueTrends(),
         ];
@@ -228,31 +299,40 @@ class StreaksService
     /** League trends this season: games, goals a game and result/goal shares per league. */
     private function leagueTrends(): array
     {
-        $rows = [];
-        $byLeague = [];
-        foreach ($this->games as $key => $games) {
-            if (isset($this->who[$key])) {
-                $byLeague[$this->who[$key]['league']->id][] = $games;
-            }
-        }
-        $leagues = League::where('is_active', true)->orderBy('sort_order')->get();
-        foreach ($leagues as $l) {
-            $teamGames = $byLeague[$l->id] ?? [];
-            // each game appears once from the home side
-            $home = array_merge(...array_map(fn ($g) => array_values(array_filter($g, fn ($x) => $x['home'])), $teamGames ?: [[]]));
-            $n = count($home);
-            if (! $n) {
+        // each game is counted once, from the home side
+        $sum = [];
+        foreach ($this->games as $key => $packed) {
+            $league = $this->who[$key][1] ?? null;
+            if (! isset($this->leagues[$league])) {
                 continue;
             }
-            $pct = fn (callable $t) => (int) round(100 * count(array_filter($home, $t)) / $n);
+            $t = $sum[$league] ?? ['n' => 0, 'goals' => 0, 'over' => 0, 'btts' => 0, 'W' => 0, 'D' => 0, 'L' => 0];
+            foreach ($packed as $x) {
+                if ($x < 1000000) {
+                    continue;
+                }
+                $for = intdiv($x % 1000000, 1000);
+                $against = $x % 1000;
+                $t['n']++;
+                $t['goals'] += $for + $against;
+                $t['over'] += $for + $against >= 3 ? 1 : 0;
+                $t['btts'] += $for > 0 && $against > 0 ? 1 : 0;
+                $t[$for > $against ? 'W' : ($for === $against ? 'D' : 'L')]++;
+            }
+            $sum[$league] = $t;
+        }
+        $rows = [];
+        foreach (collect($this->leagues)->sortBy('sort_order') as $l) {
+            $t = $sum[$l->id] ?? null;
+            if (! $t || ! $t['n']) {
+                continue;
+            }
+            $pct = fn (int $k) => (int) round(100 * $k / $t['n']);
             $rows[] = [
-                'code' => $l->code, 'name' => $l->name, 'path' => $l->path(), 'games' => $n,
-                'goals' => round(array_sum(array_map(fn ($g) => $g['for'] + $g['against'], $home)) / $n, 2),
-                'over' => $pct(fn ($g) => $g['for'] + $g['against'] >= 3),
-                'btts' => $pct(fn ($g) => $g['for'] > 0 && $g['against'] > 0),
-                'home' => $pct(fn ($g) => $g['res'] === 'W'),
-                'draw' => $pct(fn ($g) => $g['res'] === 'D'),
-                'away' => $pct(fn ($g) => $g['res'] === 'L'),
+                'code' => $l->code, 'name' => $l->name, 'path' => $l->path(), 'games' => $t['n'],
+                'goals' => round($t['goals'] / $t['n'], 2),
+                'over' => $pct($t['over']), 'btts' => $pct($t['btts']),
+                'home' => $pct($t['W']), 'draw' => $pct($t['D']), 'away' => $pct($t['L']),
             ];
         }
 
@@ -279,7 +359,7 @@ class StreaksService
             }
             $trends = [];
             foreach (['home' => $f->home, 'away' => $f->away] as $side => $team) {
-                $games = $this->games[$team->id.'-'.$f->season_id] ?? [];
+                $games = self::unpack($this->games[$team->id.'-'.$f->season_id] ?? []);
                 foreach ($this->sentences($team->name, $games, $side) as $t) {
                     $trends[] = $t + ['side' => $side];
                 }
@@ -290,7 +370,7 @@ class StreaksService
             usort($trends, fn ($a, $b) => $b['weight'] <=> $a['weight']);
             $trends = array_slice($trends, 0, 3);
             $pick = $this->trendPick($f, $trends);
-            $main = $f->predictions->firstWhere('market', 'MAIN');
+            $main = $this->tips[$f->id]['MAIN'] ?? null;
             $state = \App\Http\Presenters\FixturePresenter::state($f);
             $cards[] = [
                 'day' => $local->toDateString(),
@@ -298,7 +378,7 @@ class StreaksService
                 'live' => in_array($state, ['live', 'ht'], true) ? ($state === 'ht' ? 'HT' : ($f->live_minute ? $f->live_minute."'" : 'LIVE')) : null,
                 'league' => ['code' => $f->league->code, 'name' => $f->league->name],
                 'home' => $f->home->name, 'away' => $f->away->name, 'path' => $f->path(),
-                'tip' => $main?->selection,
+                'tip' => $main['selection'] ?? null,
                 'pick' => $pick['label'] ?? null, 'pick_odds' => $pick['odds'] ?? null,
                 'trends' => array_map(fn ($t) => ['stat' => $t['stat'], 'text' => $t['text'], 'type' => $t['type'], 'tag' => $t['tag']], $trends),
             ];
@@ -386,10 +466,7 @@ class StreaksService
      */
     private function trendPick(Fixture $f, array $trends): ?array
     {
-        $o = [];
-        foreach ($f->odds as $x) {
-            $o[$x->market][$x->selection] = $x->odds;
-        }
+        $o = $this->prices[$f->id] ?? [];
         $picks = [];
         foreach ($trends as $t) {
             $team = $t['side'] === 'home' ? $f->home->name : $f->away->name;

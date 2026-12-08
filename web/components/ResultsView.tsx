@@ -7,6 +7,7 @@ import { addDays, dayMonth, longDate, weekday } from '@/lib/format'
 import { Chevron } from './Icons'
 import { useVisitorTz } from './KickTime'
 import { MARKETS, MK_LABEL, Row, useIsPhone, view, type MarketKey } from './MatchBoard'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The Results page (design: Results): a day strip, the markets, then each day's
    finished matches by league, graded like the Today page, and the bet slips'
@@ -92,7 +93,7 @@ export default function ResultsView({ d }: { d: ResultsData }) {
                     <section key={key} className="lg">
                       <h2>
                         <button type="button" className="lg-head" aria-expanded={open} onClick={() => setClosed({ ...closed, [key]: open })}>
-                          <span className="code-badge" aria-hidden>{g.league.code}</span>
+                          <LeagueBadge code={g.league.code} />
                           <span className="t">{g.league.country} - {g.league.name}</span>
                           <span className="n"><br /></span>
                           <Chevron />

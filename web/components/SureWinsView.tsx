@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { Base, Pick } from '@/lib/types'
 import { tipLabel } from '@/lib/tips'
 import { dayText, timeText, useVisitorTz } from './KickTime'
+import { LeagueBadge } from './LeagueBadge'
 
 /* The Sure Wins page (design: SureWins): today's and tomorrow's straight-win
    picks, highest chance first, with the pick of the day on top. */
@@ -73,7 +74,7 @@ export default function SureWinsView({ d }: { d: SureWinsData }) {
                 <Link key={c.id} href={c.path} className="sw-row" aria-label={`${c.home.name} v ${c.away.name}, ${name(p)} at ${p.odds?.toFixed(2)}, ${pct(p.odds)}% chance${res ? ', ' + res : ''}`}>
                   <span aria-hidden="true" className="rk">{i + 1}</span>
                   <span className="bd">
-                    <span className="mt"><span className="cd">{c.league.code}</span><span className={'st' + (live ? ' live' : '')}>{st}</span></span>
+                    <span className="mt"><LeagueBadge code={c.league.code} className="cd" /><span className={'st' + (live ? ' live' : '')}>{st}</span></span>
                     <span className="m">{c.home.name} v {c.away.name}</span>
                     <span className="br">
                       <span aria-hidden="true" className="bar"><span className={res} style={{ width: `${pct(p.odds)}%` }} /></span>

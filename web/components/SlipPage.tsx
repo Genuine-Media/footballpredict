@@ -12,6 +12,7 @@ import { dot, TopPick } from './PickRows'
 import Stake from './Stake'
 import StatsAside from './StatsAside'
 import { withSeo } from '@/lib/overrides'
+import { LeagueBadge } from './LeagueBadge'
 
 interface SlipPageData extends Base {
   page: string
@@ -45,7 +46,7 @@ export function SlipCard({ slip, showStake = true }: { slip: Slip; showStake?: b
             </span>
             <span className="bd">
               <Link href={f.path}>{matchName(f)}</Link>
-              <span><span className="code-badge sm" aria-hidden>{f.league.code}</span>{l.label} · {l.chance}% chance</span>
+              <span><LeagueBadge code={f.league.code} className="code-badge sm" />{l.label} · {l.chance}% chance</span>
             </span>
             <span className={dot(t, l.result)}>{t}</span>
             <span className="od">{odds(l.odds)}</span>

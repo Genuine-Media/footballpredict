@@ -14,6 +14,7 @@ import KickTime from '@/components/KickTime'
 import MatchBoard from '@/components/MatchBoard'
 import { withSeo } from '@/lib/overrides'
 import { SHOW_PAGE_TEXT } from '@/lib/site'
+import { LeagueBadge } from '@/components/LeagueBadge'
 
 interface Home extends Base {
   date: string
@@ -140,7 +141,7 @@ export default async function HomePage({ searchParams }: Props) {
             <h3>{title}</h3>
             {rows.map((r) => (
               <Link key={r.team.id} href={r.league.stats_path}>
-                <span className="code-badge sm" aria-hidden>{r.league.code}</span>
+                <LeagueBadge code={r.league.code} className="code-badge sm" />
                 <span className="tm">{r.team.name}</span>
                 <span className="ct">{r.count}</span>
                 <span className="un">{unit}</span>
