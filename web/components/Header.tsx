@@ -40,7 +40,8 @@ function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?
         />
       </label>
       {open && hits.length > 0 && (
-        <div className="search-results" role="listbox">
+        // keep the box open while a result is pressed: Safari doesn't focus links, so the input's blur would close it before the click
+        <div className="search-results" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {hits.map((h) => (
             <Link key={h.type + h.path + h.name} href={h.path} role="option" aria-selected={false} onClick={() => { setOpen(false); onDone?.() }}>
               <span>{h.name}</span><small>{h.type === 'league' ? 'League' : h.sub}</small>
