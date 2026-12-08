@@ -428,6 +428,7 @@ class SiteController extends Controller
             'more' => $more,
             'indexable' => $recent($fixture->home_team_id) >= $minMatches && $recent($fixture->away_team_id) >= $minMatches,
             'canonical' => $fixture->path(),
+            'page' => app(\App\Services\MatchPageService::class)->build($fixture),
         ], 60);
     }
 

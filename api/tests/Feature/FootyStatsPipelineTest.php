@@ -83,6 +83,14 @@ class FootyStatsPipelineTest extends TestCase
         $page = $this->getJson('/api/v1/match?path='.urlencode($next->fresh()->path()))->assertOk();
         $page->assertJsonPath('match.home.name', 'Arsenal')->assertJsonPath('form.home.0.result', 'W')->assertJsonPath('indexable', true);
         $this->assertSame('/england/premier-league/arsenal-vs-wolves-prediction', $next->path());
+        // the design's match page: last results with odds, the table in its views, trends and the preview
+        $page->assertJsonPath('page.results.home.0.result', 'W')->assertJsonPath('page.results.home.0.odds.0', 1.5)
+            ->assertJsonPath('page.tables.all.0.team.name', 'Fulham')->assertJsonPath('page.tables.all.1.team.name', 'Arsenal')->assertJsonPath('page.tables.all.1.Pts', 18)
+            ->assertJsonPath('page.tables.home.0.form', 'WWWWW')->assertJsonPath('page.season_stats.away.ppg', 0)
+            ->assertJsonPath('page.competition', 'Premier League 2025/26');
+        $this->assertCount(3, $page->json('page.preview'));
+        $this->assertStringStartsWith('Arsenal come into this game 2nd, with 18 points from 6 matches (3.00 a game).', $page->json('page.preview.0'));
+        $this->assertContains('Wolves have scored in 6 of their 6 league games.', $page->json('page.trends'));
 
         // full time arrives from FootyStats → settle
         $next->update(['status' => 'finished', 'ft_home' => 2, 'ft_away' => 0]);
