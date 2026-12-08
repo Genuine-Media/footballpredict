@@ -128,6 +128,7 @@ class SiteController extends Controller
             'leaders' => ['wins' => $this->trends->leaders('wins', 3), 'over25' => $this->trends->leaders('over25', 3)],
             'leagues' => $this->rules->leagueNav(),
             'stats' => ResultsService::stats('home'),
+            'articles' => app(\App\Services\PreviewService::class)->latest(4),
         ]);
     }
 
@@ -436,7 +437,7 @@ class SiteController extends Controller
             'more' => $more,
             'indexable' => $recent($fixture->home_team_id) >= $minMatches && $recent($fixture->away_team_id) >= $minMatches,
             'canonical' => $fixture->path(),
-            'page' => app(\App\Services\MatchPageService::class)->build($fixture),
+            'page' => app(\App\Services\MatchPageService::class)->build($fixture) + ['article' => app(\App\Services\PreviewService::class)->pathFor($fixture)],
         ], 60);
     }
 
@@ -507,7 +508,7 @@ class SiteController extends Controller
             'table' => $stats->map(fn ($s) => $this->statLine($s))->values()->all(),
             'league_stats' => $this->leagueStatLine($league, $season?->id),
             'leagues' => $this->rules->leagueNav(),
-            'page' => app(\App\Services\LeaguePageService::class)->build($league, $season),
+            'page' => app(\App\Services\LeaguePageService::class)->build($league, $season) + ['previews' => app(\App\Services\PreviewService::class)->forLeague($league)],
         ]);
     }
 
@@ -584,6 +585,23 @@ class SiteController extends Controller
         return array_map(fn ($d) => ['date' => $d, 'groups' => P::groups($byDay->get($d, collect()))], $dates);
     }
 
+    /** /match-previews (design: Previews): today's and tomorrow's previews by league. */
+    public function previews(): JsonResponse
+    {
+        return $this->ok(app(\App\Services\PreviewService::class)->list(), 300);
+    }
+
+    /** One match preview (design: Article). */
+    public function preview(Request $r): JsonResponse
+    {
+        $svc = app(\App\Services\PreviewService::class);
+        $f = $svc->find((string) $r->query('slug'));
+        $article = $f ? $svc->article($f) : null;
+        abort_unless($article, 404);
+
+        return $this->ok(['article' => $article], 300);
+    }
+
     /** Booking code converter (design: Convert). */
     public function convert(Request $r): JsonResponse
     {
@@ -621,9 +639,16 @@ class SiteController extends Controller
             ->map(fn ($f) => ['path' => $f->path(), 'lastmod' => $f->updated_at->toIso8601ZuluString(), 'month' => $f->kickoff_at->format('Y-m')])
             ->values()->all();
 
+        // match previews: the last 60 days and the next two, in the leagues we write them for
+        $previews = Fixture::whereHas('league', fn ($q) => $q->where('is_active', true)->where('has_previews', true))
+            ->whereBetween('kickoff_at', [now()->subDays(60), now()->addDays(2)])
+            ->whereHas('predictions', fn ($q) => $q->where('market', 'MAIN'))->orderByDesc('kickoff_at')->get()
+            ->map(fn ($f) => ['path' => \App\Services\PreviewService::path($f), 'lastmod' => $f->updated_at->toIso8601ZuluString()])->values()->all();
+
         return $this->ok([
             'leagues' => League::where('is_active', true)->orderBy('sort_order')->get()->map(fn ($l) => $l->summary())->all(),
             'matches' => $matches,
+            'previews' => $previews,
         ], 3600);
     }
 

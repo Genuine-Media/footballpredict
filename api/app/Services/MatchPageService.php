@@ -78,7 +78,7 @@ class MatchPageService
     }
 
     /** Season figures for one side: all games, at home, away. */
-    private function figures(Collection $games, int $teamId): array
+    public function figures(Collection $games, int $teamId): array
     {
         $line = function (Collection $list) use ($teamId) {
             $n = $list->count();
@@ -113,7 +113,7 @@ class MatchPageService
     }
 
     /** Last 12 meetings in any competition, newest first, with half-time goals and odds. */
-    private function h2h(Fixture $f): array
+    public function h2h(Fixture $f): array
     {
         return Fixture::with(['home', 'away', 'league', 'season', 'odds' => fn ($q) => $q->where('market', '1X2')])
             ->where('status', 'finished')->where('id', '!=', $f->id)

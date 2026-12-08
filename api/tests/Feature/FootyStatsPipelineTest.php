@@ -115,6 +115,19 @@ class FootyStatsPipelineTest extends TestCase
             ->assertJsonPath('matches.0.trends.0', ['stat' => '6/6', 'text' => 'Arsenal have won their last 6 league games.', 'type' => 'result', 'tag' => '1X2'])
             ->assertJsonPath('dates.1.key', 'tomorrow');
 
+        // the design's previews: the list, the article written from our data, and the links to it
+        $slug = \App\Services\PreviewService::slug($next->fresh());
+        $this->getJson('/api/v1/previews')->assertOk()->assertJsonPath('days.1.items.0.summary', 'Our model gives Arsenal a 77% chance to win at home.')
+            ->assertJsonPath('days.1.items.0.path', '/match-previews/'.$slug)->assertJsonPath('leagues.0.title', 'England - Premier League');
+        $art = $this->getJson('/api/v1/preview?slug='.$slug)->assertOk();
+        $art->assertJsonPath('article.title', 'Arsenal vs Wolves prediction: Arsenal to win at 1.30')
+            ->assertJsonPath('article.short.0', 'Arsenal are 2nd and Wolves 3rd, eighteen points apart after 6 games.')
+            ->assertJsonPath('article.bets.1.name', 'Over 2.5 goals')->assertJsonPath('article.forms.1.games', 'LLLLL');
+        $this->getJson('/api/v1/preview?slug=arsenal-vs-wolves-2020-01-01')->assertNotFound();
+        $this->getJson('/api/v1/match?path='.urlencode($next->fresh()->path()))->assertJsonPath('page.article', '/match-previews/'.$slug);
+        $this->getJson('/api/v1/league?code=ENG')->assertJsonPath('page.previews.0.title', 'Arsenal vs Wolves prediction and tips');
+        $this->getJson('/api/v1/home')->assertJsonPath('articles.0.path', '/match-previews/'.$slug);
+
         // full time arrives from FootyStats → settle
         $next->update(['status' => 'finished', 'ft_home' => 2, 'ft_away' => 0]);
         $this->artisan('fp:settle', ['--no-import' => true])->assertSuccessful();
