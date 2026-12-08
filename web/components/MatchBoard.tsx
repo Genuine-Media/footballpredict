@@ -10,8 +10,8 @@ import { timeText, useVisitorTz } from './KickTime'
 export type MarketKey = '1x2' | 'gg' | 'ou' | 'dc' | 'corners' | 'cs'
 type Tab = 'all' | 'live' | 'up' | 'ft'
 
-const MARKETS: [MarketKey, string][] = [['1x2', '1X2'], ['gg', 'Both teams to score'], ['ou', 'Over/Under 2.5'], ['dc', 'Double chance'], ['corners', 'Corners'], ['cs', 'Correct score']]
-const MK_LABEL: Record<MarketKey, string> = { '1x2': '1X2', gg: 'Both teams to score', ou: 'Over/Under 2.5', dc: 'Double chance', corners: 'Corners 9.5', cs: 'Correct score' }
+export const MARKETS: [MarketKey, string][] = [['1x2', '1X2'], ['gg', 'Both teams to score'], ['ou', 'Over/Under 2.5'], ['dc', 'Double chance'], ['corners', 'Corners'], ['cs', 'Correct score']]
+export const MK_LABEL: Record<MarketKey, string> = { '1x2': '1X2', gg: 'Both teams to score', ou: 'Over/Under 2.5', dc: 'Double chance', corners: 'Corners 9.5', cs: 'Correct score' }
 
 export interface Section { title?: string; count?: string; groups: Group[]; date?: string }
 
@@ -35,7 +35,7 @@ interface View {
 function pctOf(o?: number) { return o ? `${Math.round(100 / o)}%` : '–' }
 
 /** What the chance boxes, tip and odds show for one market (design: marketView). */
-function view(c: Card, mk: MarketKey, featured: boolean): View {
+export function view(c: Card, mk: MarketKey, featured: boolean): View {
   const o = c.odds
   if (mk === 'gg' || mk === 'ou') {
     const book = mk === 'gg' ? o.BTTS : o.OU25
@@ -113,7 +113,7 @@ function dotClass(tip: Tip | null, text: string): string {
   return 'tipdot' + len + (tip?.result ? ' ' + tip.result : '')
 }
 
-function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: boolean; tz: string | undefined; mob: boolean }) {
+export function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: boolean; tz: string | undefined; mob: boolean }) {
   const [open, setOpen] = useState(false)
   const [pop, setPop] = useState(false)
   const v = view(c, mk, featured)
@@ -188,7 +188,7 @@ function Row({ c, mk, featured, tz, mob }: { c: Card; mk: MarketKey; featured: b
   )
 }
 
-function useIsPhone() {
+export function useIsPhone() {
   const [mob, setMob] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 759px)')

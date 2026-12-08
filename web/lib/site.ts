@@ -10,6 +10,9 @@ export const TIP_NAV: [string, string][] = [
   ['Convert Code', '/convert-booking-code'],
 ]
 
+/** The bet slip pages (design: Slip); the Odds Betslip link is current on each. */
+export const SLIP_PATHS = ['/sure-2-odds', '/5-sure-odds', '/sure-six-straight-win-today', '/banker-of-the-day', '/two-sure-correct-score']
+
 export const SITE_NAV: [string, string][] = [
   ['Predictions', '/today-predictions'],
   ['Statistics', '/statistics'],

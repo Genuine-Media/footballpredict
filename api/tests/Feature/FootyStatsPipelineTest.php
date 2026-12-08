@@ -99,11 +99,38 @@ class FootyStatsPipelineTest extends TestCase
             ->assertJsonPath('page.leaders.0.title', 'Most goals scored')->assertJsonPath('page.leaders.0.rows.0.team.name', 'Fulham');
         $this->assertContains('Fulham have won five of their last five league games.', $lg->json('page.trends'));
 
+        // the design's Statistics page: trend lists with the next match, top trends and league trends
+        $st = $this->getJson('/api/v1/statistics')->assertOk();
+        $st->assertJsonPath('top.0.title', 'Arsenal have won 6 league games in a row')->assertJsonPath('top.0.opponent', 'Wolves')
+            ->assertJsonPath('top.1.title', 'Both teams have scored in Wolves’ last 6 league games')->assertJsonPath('top.1.tip', 'NG')
+            ->assertJsonPath('cats.wins.0.all.0', 6)->assertJsonPath('cats.wins.0.away', [0, []])
+            ->assertJsonPath('leagues.0.games', 12)->assertJsonPath('leagues.0.home', 100);
+        $arsenal = $st->json('teams.'.$st->json('cats.wins.0.team'));
+        $this->assertSame([1.3, 5.5, 9], $arsenal['next']['odds']);
+        $this->assertSame('tomorrow', $arsenal['next']['day']);
+
+        // the design's Trends page: stand-out trends per match, the pick they point to and our tip
+        $tr = $this->getJson('/api/v1/trends')->assertOk();
+        $tr->assertJsonPath('matches.0.home', 'Arsenal')->assertJsonPath('matches.0.pick', 'Arsenal to win')->assertJsonPath('matches.0.tip', '1')
+            ->assertJsonPath('matches.0.trends.0', ['stat' => '6/6', 'text' => 'Arsenal have won their last 6 league games.', 'type' => 'result', 'tag' => '1X2'])
+            ->assertJsonPath('dates.1.key', 'tomorrow');
+
         // full time arrives from FootyStats → settle
         $next->update(['status' => 'finished', 'ft_home' => 2, 'ft_away' => 0]);
         $this->artisan('fp:settle', ['--no-import' => true])->assertSuccessful();
         $this->assertSame('won', $main->fresh()->result);
         $this->assertSame('lost', Prediction::where('fixture_id', $next->id)->where('market', 'CS')->value('result'));
+
+        // the design's Results page: finished matches with a tip, by day and league; the slips' last seven days
+        $day = $next->fresh()->kickoff_at->copy()->tz('Africa/Lagos')->toDateString();
+        $res = $this->getJson('/api/v1/results?date='.$day)->assertOk();
+        $res->assertJsonPath('feed.0.date', $day)->assertJsonPath('feed.0.groups.0.matches.0.home.name', 'Arsenal')
+            ->assertJsonPath('feed.0.groups.0.matches.0.tips.MAIN.result', 'won')->assertJsonPath('slips.0.name', 'Sure 2 Odds');
+        $this->assertCount(7, $res->json('feed'));
+        $this->assertCount(5, $res->json('slips'));
+        // the design's slip page: yesterday, today and tomorrow
+        $this->getJson('/api/v1/slip-view/six')->assertOk()->assertJsonPath('type', 'six')->assertJsonStructure(['days' => ['yesterday' => ['legs', 'codes'], 'today', 'tomorrow']]);
+        $this->getJson('/api/v1/slip-view/nope')->assertNotFound();
     }
 
     public function test_game_weeks_one_and_two_are_left_for_the_admin(): void

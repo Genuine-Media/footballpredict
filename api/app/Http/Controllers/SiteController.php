@@ -305,6 +305,14 @@ class SiteController extends Controller
         return $this->ok($data);
     }
 
+    /** /sure-2-odds and the other slips (design: Slip): one slip for yesterday, today and tomorrow. */
+    public function slipView(string $key): JsonResponse
+    {
+        abort_unless(isset(\App\Services\SlipBoardService::TYPES[$key]), 404);
+
+        return $this->ok(app(\App\Services\SlipBoardService::class)->view($key));
+    }
+
     public function slipsToday(Request $r): JsonResponse
     {
         $date = $this->date($r);
@@ -503,39 +511,10 @@ class SiteController extends Controller
         ]);
     }
 
-    /** /statistics: every covered league compared, plus top teams. */
+    /** /statistics (design: Stats): trend lists with each team's next match, top trends, league trends. */
     public function statistics(): JsonResponse
     {
-        $leagues = League::where('is_active', true)->orderBy('sort_order')->get();
-        $rows = $leagues->map(function (League $l) {
-            $season = $l->currentSeason();
-
-            return $l->summary() + ['stats' => $this->leagueStatLine($l, $season?->id)];
-        })->filter(fn ($l) => $l['stats'] && $l['stats']['matches'] > 0)->values();
-
-        $teams = TeamStat::with(['team', 'season.league'])->whereHas('season', fn ($q) => $q->where('is_current', true))
-            ->where('played', '>=', 5)->get();
-        $top = fn (string $field, int $n = 10) => $teams->sortByDesc($field)->take($n)
-            ->map(fn ($s) => ['team' => $s->team->summary(), 'league' => $s->season->league->summary(), 'value' => $s->{$field}, 'played' => $s->played, 'form' => $s->form])->values()->all();
-
-        return $this->ok([
-            'leagues' => $rows->all(),
-            'top' => [
-                'over25' => $top('over25_pct'),
-                'btts' => $top('btts_pct'),
-                'clean_sheets' => $top('clean_sheet_pct'),
-                'form' => $top('ppg_last6'),
-                'goals' => $top('goals_for_avg'),
-            ],
-            'streaks' => [
-                'wins' => $this->trends->leaders('wins', 8),
-                'unbeaten' => $this->trends->leaders('unbeaten', 8),
-                'over25' => $this->trends->leaders('over25', 8),
-                'btts' => $this->trends->leaders('btts', 8),
-                'clean_sheets' => $this->trends->leaders('clean_sheets', 8),
-                'losses' => $this->trends->leaders('losses', 8),
-            ],
-        ], 600);
+        return $this->ok(app(\App\Services\StreaksService::class)->statsPage(), 600);
     }
 
     public function leagueStatistics(Request $r): JsonResponse
@@ -552,12 +531,10 @@ class SiteController extends Controller
         ], 600);
     }
 
+    /** /trends (design: Trends): each match's stand-out trends, today to three days ahead. */
     public function trends(Request $r): JsonResponse
     {
-        $today = PageRules::today();
-        $dates = [$today->toDateString(), $today->copy()->addDay()->toDateString()];
-
-        return $this->ok(['dates' => $dates, 'trends' => $this->trends->forDates($dates, 80)], 300);
+        return $this->ok(app(\App\Services\StreaksService::class)->trendsPage(3), 300);
     }
 
     /** Results: one day's page picks, won or lost, and every page's hit rate. */
@@ -586,7 +563,25 @@ class SiteController extends Controller
         $slipRecords = collect(SlipService::NAMES)->map(fn ($name, $type) => ['type' => $type, 'name' => $name, 'page' => $this->pageForType($type), 'record' => $this->record($type)])
             ->filter(fn ($r) => count($r['record']))->values()->all();
 
-        return $this->ok(['date' => $date, 'pages' => $pages, 'stats' => $stats, 'markets' => $markets, 'slip_records' => $slipRecords], 300);
+        return $this->ok(['date' => $date, 'pages' => $pages, 'stats' => $stats, 'markets' => $markets, 'slip_records' => $slipRecords,
+            'feed' => $this->resultsFeed($date), 'slips' => app(\App\Services\SlipBoardService::class)->records()], 300);
+    }
+
+    /**
+     * The Results page (design: Results): finished matches with a tip on the
+     * asked day and the six days before it, newest day first, by league.
+     */
+    private function resultsFeed(string $date): array
+    {
+        $dates = [];
+        for ($i = 0; $i < 7; $i++) {
+            $dates[] = \Carbon\Carbon::parse($date)->subDays($i)->toDateString();
+        }
+        $fixtures = $this->rules->fixturesOn($dates)
+            ->filter(fn (Fixture $f) => $f->status === 'finished' && $f->ft_home !== null && $f->predictions->firstWhere('market', 'MAIN'));
+        $byDay = $fixtures->groupBy(fn (Fixture $f) => $f->kickoff_at->copy()->tz(PageRules::tz())->toDateString());
+
+        return array_map(fn ($d) => ['date' => $d, 'groups' => P::groups($byDay->get($d, collect()))], $dates);
     }
 
     public function sitemap(): JsonResponse

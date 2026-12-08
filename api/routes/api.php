@@ -13,6 +13,7 @@ Route::prefix('v1')->controller(SiteController::class)->group(function () {
     Route::get('pages/{key}', 'page');
     Route::get('slips', 'slipsToday');
     Route::get('slip-pages/{page}', 'slipPage');
+    Route::get('slip-view/{key}', 'slipView');
     Route::get('match', 'match');
     Route::get('league', 'league');
     Route::get('league-statistics', 'leagueStatistics');

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Ball, Person, Search } from './Icons'
-import { AUTH_PATH, SITE_NAV, TIP_NAV } from '@/lib/site'
+import { AUTH_PATH, SITE_NAV, SLIP_PATHS, TIP_NAV } from '@/lib/site'
 
 interface Hit { type: string; name: string; sub: string; path: string }
 
@@ -80,7 +80,7 @@ export default function Header() {
       <nav aria-label="Tip pages" className="tipnav">
         <div>
           {TIP_NAV.map(([label, href]) => (
-            <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</Link>
+            <Link key={href} href={href} aria-current={path === href || (href === '/sure-2-odds' && SLIP_PATHS.includes(path)) || (href === '/match-previews' && path.startsWith('/match-previews/')) ? 'page' : undefined}>{label}</Link>
           ))}
         </div>
       </nav>

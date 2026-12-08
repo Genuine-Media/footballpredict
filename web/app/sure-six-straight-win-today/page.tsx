@@ -1,22 +1,29 @@
-import PicksPage, { PICK_PAGES } from '@/components/PicksPage'
 import { api } from '@/lib/api'
 import { COPY, fill } from '@/lib/content'
 import { longDate } from '@/lib/format'
-import { meta } from '@/lib/seo'
-import type { Base } from '@/lib/types'
+import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
+import { withSeo } from '@/lib/overrides'
+import SlipView, { type SlipViewData } from '@/components/SlipView'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 const KEY = 'sure-six-straight-win'
 
 export async function generateMetadata({ searchParams }: Props) {
   const day = (await searchParams).day
-  const { today } = await api<Base>('meta', {}, 300)
-  const c = COPY[KEY]
-  // the Tomorrow tab is a view of this page: same canonical, not indexed on its own
-  return meta(c.title, fill(c.description, { date: longDate(today) }), c.path, { index: day !== 'tomorrow' })
+  const d = await api<SlipViewData>('slip-view/six', {}, 120)
+  const c = await withSeo(COPY[KEY], COPY[KEY].path)
+  // ?day=yesterday and ?day=tomorrow are views of this page: same canonical, not indexed on their own
+  return meta(c.title, fill(c.description, { date: longDate(d.today) }), c.path, { index: !day })
 }
 
 export default async function Page({ searchParams }: Props) {
   const day = (await searchParams).day
-  return <PicksPage cfg={PICK_PAGES[KEY]} day={day === 'tomorrow' ? 'tomorrow' : undefined} />
+  const d = await api<SlipViewData>('slip-view/six', {}, 120)
+  const c = COPY[KEY]
+  return (
+    <main className="wrap st slip-page">
+      <JsonLd data={breadcrumbs([['Home', '/'], [c.h1, c.path]])} />
+      <SlipView d={d} initialDay={day === 'yesterday' || day === 'tomorrow' ? day : 'today'} />
+    </main>
+  )
 }

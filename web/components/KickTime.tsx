@@ -25,3 +25,16 @@ export function useVisitorTz(): string | undefined {
 export function timeText(iso: string, tz: string | undefined): string {
   return fmt(iso, tz)
 }
+
+const ymd = (d: Date, tz?: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+
+/**
+ * "Today", or the weekday ("Sat"), or with long the date too ("Sat 5 Dec"),
+ * in the visitor's time zone once the page has opened. Before that it reads
+ * the site's own day (siteToday, Lagos), so the first render matches the server.
+ */
+export function dayText(iso: string, tz: string | undefined, siteToday: string, long = false): string {
+  const today = tz === 'Africa/Lagos' ? siteToday : ymd(new Date(), tz)
+  if (ymd(new Date(iso), tz) === today) return 'Today'
+  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', ...(long ? { day: 'numeric', month: 'short' } : {}) }).format(new Date(iso))
+}
