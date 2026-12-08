@@ -147,6 +147,42 @@ class WhistleGradingTest extends TestCase
         $this->assertSame('scheduled', $this->f->fresh()->status);
     }
 
+    public function test_a_match_already_shown_as_ended_is_finished_and_graded(): void
+    {
+        // the live feed saw the whistle before grading at the whistle existed: FT 3-2, still "live"
+        $this->f->update(['live_status' => 'FT', 'live_minute' => 'FT', 'live_home' => 3, 'live_away' => 2]);
+        Http::fake(['*' => Http::response(['response' => []])]);
+        $this->artisan('fp:live')->expectsOutputToContain('1 matches ended: settled 3 predictions')->assertSuccessful();
+        $f = $this->f->fresh();
+        $this->assertSame(['finished', 3, 2, 'live'], [$f->status, $f->ft_home, $f->ft_away, $f->result_source]);
+        $this->assertSame(['BTTS' => 'won', 'MAIN' => 'won', 'OU25' => 'won'], $this->results());
+    }
+
+    public function test_a_finished_match_the_live_list_never_matched_is_found_by_name(): void
+    {
+        // never matched while it was on (API-Football calls them "Arsenal FC" and "Chelsea FC London")
+        $this->f->update(['api_football_id' => null, 'status' => 'scheduled', 'live_status' => null, 'live_home' => null, 'live_away' => null]);
+        $at = $this->f->kickoff_at->timestamp;
+        $row = fn (int $id, string $h, string $a, array $g) => ['fixture' => ['id' => $id, 'timestamp' => $at, 'status' => ['short' => 'FT', 'elapsed' => 90]],
+            'teams' => ['home' => ['id' => $id * 10, 'name' => $h], 'away' => ['id' => $id * 10 + 1, 'name' => $a]],
+            'goals' => ['home' => $g[0], 'away' => $g[1]], 'score' => ['halftime' => ['home' => 0, 'away' => 0], 'fulltime' => ['home' => $g[0], 'away' => $g[1]]]];
+        Http::fake([
+            '*fixtures?date=*' => Http::response(['response' => [
+                $row(7001, 'Arsenal U19', 'Chelsea U19', [0, 3]), // the youth sides at the same time: not ours
+                $row(7002, 'Arsenal FC', 'Chelsea FC London', [2, 1]),
+            ]]),
+            '*' => Http::response(['response' => []]),
+        ]);
+        $this->artisan('fp:live')->expectsOutputToContain('1 matches ended')->assertSuccessful();
+        $f = $this->f->fresh();
+        $this->assertSame(['finished', 2, 1, 7002, 'live'], [$f->status, $f->ft_home, $f->ft_away, $f->api_football_id, $f->result_source]);
+        $this->assertSame('won', Prediction::firstWhere('market', 'MAIN')->result);
+
+        // the day's list is asked for at most every 3 minutes
+        $this->artisan('fp:live')->assertSuccessful();
+        $this->assertSame(1, Http::recorded(fn ($req) => str_contains($req->url(), 'date='))->count());
+    }
+
     public function test_after_extra_time_the_90_minute_score_counts(): void
     {
         $this->whistle('AET', [3, 1], [1, 1]);

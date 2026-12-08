@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { api, dateParam } from '@/lib/api'
-import { COPY, fill } from '@/lib/content'
-import { longDate, odds, SITE_URL } from '@/lib/format'
+import { COPY, fill, HOME_ARTICLE } from '@/lib/content'
+import { dateVars, longDate, odds, SITE_URL } from '@/lib/format'
 import { breadcrumbs, JsonLd, meta } from '@/lib/seo'
 import { matchName, tipLabel, tipShort } from '@/lib/tips'
 import type { Base, Group, HitStats, Leader, League, Pick, Slip, Trend } from '@/lib/types'
@@ -12,7 +12,8 @@ import HeroSlider, { type Slide } from '@/components/HeroSlider'
 import { Arrow, PathIcon, Right, TAB_ICONS } from '@/components/Icons'
 import KickTime from '@/components/KickTime'
 import MatchBoard from '@/components/MatchBoard'
-import { withSeo } from '@/lib/overrides'
+import { seoFor, withSeo } from '@/lib/overrides'
+import SeoArticle from '@/components/SeoArticle'
 import { SHOW_PAGE_TEXT } from '@/lib/site'
 import { LeagueBadge } from '@/components/LeagueBadge'
 
@@ -158,6 +159,8 @@ export default async function HomePage({ searchParams }: Props) {
   )
 
   const c = await withSeo(COPY.home, '/')
+  // the SEO article at the bottom: the admin's (SEO → Homepage → Page article) or the site's own
+  const article = (await seoFor('/')).body ?? HOME_ARTICLE
   return (
     <main className="wrap">
       <JsonLd data={[
@@ -190,6 +193,7 @@ export default async function HomePage({ searchParams }: Props) {
         right={right}
       />
       {SHOW_PAGE_TEXT && <Prose title={c.bodyTitle} body={c.body} faq={c.faq} related />}
+      <SeoArticle text={fill(article, dateVars())} />
     </main>
   )
 }

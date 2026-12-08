@@ -11,7 +11,7 @@ class SeoPage extends Model
 
     public function isEmpty(): bool
     {
-        return ! $this->title && ! $this->description && ! $this->h1 && ! $this->intro;
+        return ! $this->title && ! $this->description && ! $this->h1 && ! $this->intro && ! $this->body;
     }
 
     public function toSite(): array
@@ -21,6 +21,7 @@ class SeoPage extends Model
             'description' => $this->description,
             'h1' => $this->h1,
             'intro' => $this->intro,
+            'body' => $this->body,
         ], fn ($v) => $v !== null && $v !== '');
     }
 }
